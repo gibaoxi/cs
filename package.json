@@ -6,7 +6,7 @@
     "effect": "4.1.4",
     "pg": "^8.22.0"
   },
-  "description": "HTTP proxy service packaged for Prisma Compute",
+  "description": "HTTP CONNECT proxy service for Prisma Compute",
   "devDependencies": {
     "@types/pg": "^8.20.0",
     "bun-types": "latest",
@@ -16,12 +16,12 @@
   "name": "prisma-http-proxy",
   "private": true,
   "scripts": {
-    "build": "mkdir -p dist && cp proxy.cjs dist/proxy.cjs && printf 'import \"./proxy.cjs\";\\n' > dist/server.mjs",
+    "build": "rm -rf dist && mkdir -p dist && cp proxy.cjs dist/proxy.cjs && printf 'import \"./proxy.cjs\";\\n' > dist/server.mjs",
     "dev": "prisma dev",
     "typecheck": "tsc --noEmit"
   },
   "type": "module",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "overrides": {
     "@effect/platform-bun": "4.1.4",
     "@effect/platform-node": "4.1.4",

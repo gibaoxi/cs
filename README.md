@@ -1,27 +1,60 @@
-# Prisma HTTP Proxy（试运行移植版）
+# Prisma HTTP CONNECT Proxy
 
-此项目按用户提供的 Prisma Composer 示例结构打包。原始 `index.js` 已原样保留为 `proxy.cjs`，由 `src/server.ts` 加载；没有重写或删掉原代理代码。
+This project exposes one authenticated HTTP proxy listener on `0.0.0.0:3000`.
 
-## 部署
+## Supported proxy modes
+
+- HTTP forward proxy for ordinary `http://` URLs.
+- HTTP `CONNECT` tunnel for HTTPS, TLS, and other TCP-over-CONNECT client traffic.
+- Basic proxy authentication using `SERVICE_USER` and `SERVICE_PASS`.
+- Visiting `/`, `/index.html`, or `/status` in a browser displays the camouflage/status page.
+- The status page retains the GeoIP lookup, service counters, uptime, and recent log display.
+
+## Port
+
+The application binds **only** to port `3000`. It intentionally ignores `PORT` and `LINK_PORT` and does not create listeners on any other port.
+
+## Environment variables
+
+Set these in Prisma Compute:
+
+- `SERVICE_USER`: proxy username. Default: `gibaoxi`.
+- `SERVICE_PASS`: proxy password. Default: `252624`.
+
+Change both defaults before exposing the service publicly.
+
+## Build and deploy
 
 ```bash
-bun install
+bun install --frozen-lockfile
 bun run build
 npx prisma deploy
 ```
 
-也可以推送到 GitHub，由 `.github/workflows/prisma-deploy.yml` 自动部署。
+GitHub Actions deployment is also retained.
 
-## 环境变量
+The build creates:
 
-在 Prisma Compute 服务环境中设置：
+```text
+dist/
+├── server.mjs
+└── proxy.cjs
+```
 
-- `SERVICE_USER`：代理用户名
-- `SERVICE_PASS`：代理密码
-- `PORT`：由平台注入的监听端口（代码优先读取）
+The Composer node adapter ships the complete `dist` directory so `server.mjs` can resolve `./proxy.cjs`.
 
-原始代码的默认认证值不适合公开使用，部署前请设置自己的用户名和强密码。
+## NekoBox
 
-## 重要说明
+Add a manual proxy:
 
-这是按现有代码和示例工程做的打包移植尝试，不代表 Prisma 的 HTTP ingress 一定会转发 HTTP `CONNECT` 隧道或允许底层 `net` socket。能否作为 NekoBox 的 HTTP CONNECT 节点，必须部署后实测；如果平台入口不支持 CONNECT/双向隧道，网页健康检查可能正常，但 HTTPS 代理仍可能失败。
+- Type: HTTP
+- Server: the host/endpoint supplied by Prisma
+- Port: `3000`
+- Username: `SERVICE_USER`
+- Password: `SERVICE_PASS`
+
+Do not enter `https://` in the server hostname field.
+
+## Platform ingress limitation
+
+The application implements the standard HTTP `CONNECT` method. Whether the public Prisma HTTP ingress forwards `CONNECT` and keeps the tunnel bidirectional is controlled by the platform ingress, not this application. After deployment, test an HTTPS destination through NekoBox. A working camouflage page alone does not prove that `CONNECT` tunneling is supported by the public endpoint.

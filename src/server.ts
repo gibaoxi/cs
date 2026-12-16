@@ -1,4 +1,3 @@
 // Prisma Compute entry point.
-// The original proxy implementation is kept intact in proxy.cjs.
-// It reads process.env.PORT / LINK_PORT and binds to 0.0.0.0 itself.
+// The HTTP CONNECT proxy and camouflage/status page are implemented in proxy.cjs.
 import "../proxy.cjs";
