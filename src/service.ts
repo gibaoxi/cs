@@ -2,7 +2,7 @@ import node from "@prisma/composer/node";
 import { compute, bucket, rawPostgres } from "@prisma/composer-prisma-cloud";
 
 export default compute({
-  name: "gist-cloud",
+  name: "gistcloud",
   deps: {
     database: rawPostgres(),
     store: bucket(),

@@ -159,7 +159,7 @@ async function handle(req) {
   const path = url.pathname;
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
   if (path === "/" && req.method === "GET") return text(dashboard, 200, { "content-type": "text/html; charset=utf-8" });
-  if (path === "/api/v1/health" && req.method === "GET") return json({ ok: true, service: "gist-cloud", max_file_bytes: MAX_FILE_BYTES });
+  if (path === "/api/v1/health" && req.method === "GET") return json({ ok: true, service: "gistcloud", max_file_bytes: MAX_FILE_BYTES });
 
   if (path === "/api/v1/files" && req.method === "POST") {
     const denied = requireAuth(req); if (denied) return denied;
