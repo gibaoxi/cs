@@ -1,12 +1,31 @@
 {
-  "name": "web-service",
-  "version": "1.1.0",
-  "private": true,
-  "main": "index.js",
-  "scripts": {
-    "start": "node index.js"
+  "dependencies": {
+    "@prisma/composer": "latest",
+    "@prisma/composer-prisma-cloud": "latest",
+    "@prisma/orm-postgres": "8.0.0-rc.25",
+    "effect": "4.1.4",
+    "pg": "^8.22.0"
   },
-  "engines": {
-    "node": ">=18"
+  "description": "Stream relay service packaged for Prisma Compute",
+  "devDependencies": {
+    "@types/pg": "^8.20.0",
+    "bun-types": "latest",
+    "prisma": "latest",
+    "typescript": "latest"
+  },
+  "name": "prisma-stream-relay",
+  "private": true,
+  "scripts": {
+    "build": "mkdir -p dist && cp proxy.cjs dist/proxy.cjs && printf 'import \"./proxy.cjs\";\\n' > dist/server.mjs",
+    "dev": "prisma dev",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "version": "1.0.0",
+  "overrides": {
+    "@effect/platform-bun": "4.1.4",
+    "@effect/platform-node": "4.1.4",
+    "@effect/platform-node-shared": "4.1.4",
+    "effect": "4.1.4"
   }
 }
