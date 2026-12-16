@@ -1,12 +1,12 @@
 {
-  "name": "web-service",
-  "version": "1.1.0",
-  "private": true,
+  "name": "orkestr-http-https-proxy",
+  "version": "1.0.0",
+  "description": "Unified HTTP/HTTPS Proxy & Status Service",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=18.0.0"
   }
 }
