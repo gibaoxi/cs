@@ -1,499 +1,634 @@
-'use strict';
-
-/*
- * Prisma HTTP CONNECT Proxy
- * - One listener only: 0.0.0.0:3000
- * - HTTP forward proxy for http:// URLs
- * - HTTP CONNECT tunnel for HTTPS/TLS traffic
- * - Basic proxy authentication
- * - Keeps the original camouflage/status-page purpose and GeoIP lookup
- * - Connection limits and periodic status logging
- */
-
-const http = require('node:http');
-const https = require('node:https');
-const net = require('node:net');
-const { URL } = require('node:url');
-
-const HOST = '0.0.0.0';
-const LISTEN_PORT = 3000;
-
-const AUTH_USER = process.env.SERVICE_USER || 'gibaoxi';
-const AUTH_PASS = process.env.SERVICE_PASS || '252624';
-
-const MAX_LINKS = 100;
-const MAX_PER_ADDR = 10;
-const LOG_INTERVAL_MS = 5 * 60 * 1000;
-const CONNECT_TIMEOUT_MS = 15000;
-const GEO_TIMEOUT_MS = 6000;
-
-let activeLinks = 0;
-let totalLinks = 0;
-let rejectedLinks = 0;
-let lastActivityAt = Date.now();
-
-const addrCountMap = new Map();
-const recentLogs = [];
-const MAX_LOG_LINES = 30;
-
-function log(message) {
-  const line = `[${new Date().toISOString()}] ${message}`;
-  console.log(line);
-  recentLogs.unshift(line);
-  if (recentLogs.length > MAX_LOG_LINES) recentLogs.length = MAX_LOG_LINES;
+const _0x2fdaa3 = _0x30ee;
+function _0x30ee(_0x2eaf6f, _0x4534dd) {
+    _0x2eaf6f = _0x2eaf6f - (0x1 * 0x135b + 0x26a8 + -0x1 * 0x3963);
+    const _0x2a4184 = _0x3b6c();
+    let _0x540b34 = _0x2a4184[_0x2eaf6f];
+    return _0x540b34;
 }
-
-function getClientAddress(socketOrRequest) {
-  const forwarded = socketOrRequest.headers &&
-    (socketOrRequest.headers['x-forwarded-for'] || socketOrRequest.headers['x-real-ip']);
-
-  if (forwarded) {
-    return String(forwarded).split(',')[0].trim();
-  }
-
-  return socketOrRequest.socket?.remoteAddress ||
-    socketOrRequest.remoteAddress ||
-    'unknown';
-}
-
-function reserveSlot(address) {
-  const currentForAddress = addrCountMap.get(address) || 0;
-
-  if (activeLinks >= MAX_LINKS || currentForAddress >= MAX_PER_ADDR) {
-    rejectedLinks += 1;
-    log(`LIMIT REJECT address=${address} active=${activeLinks} perAddress=${currentForAddress}`);
-    return null;
-  }
-
-  activeLinks += 1;
-  totalLinks += 1;
-  lastActivityAt = Date.now();
-  addrCountMap.set(address, currentForAddress + 1);
-
-  let released = false;
-  return function releaseSlot() {
-    if (released) return;
-    released = true;
-
-    activeLinks = Math.max(0, activeLinks - 1);
-    const count = addrCountMap.get(address) || 0;
-
-    if (count <= 1) {
-      addrCountMap.delete(address);
-    } else {
-      addrCountMap.set(address, count - 1);
-    }
-  };
-}
-
-function parseBasicAuth(headerValue) {
-  if (!headerValue || typeof headerValue !== 'string') return null;
-
-  const match = headerValue.match(/^Basic\s+(.+)$/i);
-  if (!match) return null;
-
-  try {
-    const decoded = Buffer.from(match[1], 'base64').toString('utf8');
-    const separator = decoded.indexOf(':');
-    if (separator < 0) return null;
-
-    return {
-      username: decoded.slice(0, separator),
-      password: decoded.slice(separator + 1),
+function _0x3b6c() {
+    const _0x3e6d9 = [
+        'Ikyal',
+        'createConn',
+        'text/html;',
+        '3008336KfFMbQ',
+        'nline.</p>',
+        '\x20if\x20(targe',
+        '0.0.0.0',
+        '90ynVNOX',
+        'length',
+        'ck=getgeoi',
+        'get',
+        '\x20charset=\x22',
+        'close',
+        '&gt;',
+        ';\x20}\x0a\x20\x20</st',
+        'ening\x20on\x20',
+        'vJPUy',
+        'stringify',
+        'readUInt16',
+        '<\x5c/script>',
+        'ldUfW',
+        'Empty\x20resp',
+        ',\x20sans-ser',
+        'IkAfc',
+        'qYdZB',
+        '<!doctype\x20',
+        'EJbml',
+        'IJaJH',
+        'sTzwr',
+        '\x20\x20pre\x20{\x20ba',
+        'gibaoxi',
+        'concat',
+        'jniYx',
+        'size',
+        'abwYF',
+        'pt>\x0a\x20\x20\x20\x20fu',
+        'OPTIONS\x20',
+        '38200NumjiC',
+        '132ukTYWG',
+        '\x20charset=u',
+        'rJPbo',
+        '15480XfmunV',
+        'OftzJ',
+        'title>\x0a\x20\x20<',
+        'write',
+        '235490flMvOQ',
+        'Mozilla/5.',
+        'destroyed',
+        'tf-8',
+        '<script>',
+        'ne-height:',
+        'cRkPg',
+        'Server\x20err',
+        'GET\x20',
+        'nction\x20get',
+        'i.ip.sb/ge',
+        'GRQZR',
+        '\x20\x20\x20target.',
+        'emit',
+        'rVYUb',
+        'oip?callba',
+        'bUmnQ',
+        'once',
+        ':\x202rem;\x20li',
+        'Redsf',
+        '1>\x0a\x20\x20<p>Se',
+        'k\x20Response',
+        'kZICw',
+        'DELETE\x20',
+        'set',
+        'ptYjH',
+        'sgobV',
+        '</script>',
+        'iKDcK',
+        '&quot;',
+        'error',
+        't)\x20{\x0a\x20\x20\x20\x20\x20',
+        'oxLac',
+        'sort',
+        'onse',
+        'https',
+        'geoip(data',
+        'mjioe',
+        'IP\x20Callbac',
+        'WCwpI',
+        'bRGAE',
+        'ata,\x20null,',
+        'ckground:\x20',
+        'bpCpn',
+        't\x22>Waiting',
+        'POST\x20',
+        'tringify(d',
+        'max',
+        'cyfQT',
+        'hTbOu',
+        'w-output\x22>',
+        '252624',
+        'RVaHj',
+        'GSYSI',
+        'krQBc',
+        'unknown',
+        'WbRII',
+        'remoteAddr',
+        '5786PPAnvN',
+        'var\x20target',
+        'kaDJy',
+        'fAbIL',
+        'd>\x0a<body>\x0a',
+        '\x20body\x20{\x20fo',
+        'AmnAM',
+        't\x22);\x0a\x20\x20\x20\x20\x20',
+        '0.1',
+        'status',
+        'setTimeout',
+        'http',
+        'PUT\x20',
+        'data',
+        '/html>',
+        'Ewagv',
+        '\x20(Status:\x20',
+        'statusCode',
+        'qYTWr',
+        'LqUyX',
+        'ow-x:\x20auto',
+        ')</h2>\x0a\x20\x20<',
+        'hhlzW',
+        'destroy',
+        '\x0a</body>\x0a<',
+        'applicatio',
+        'CvEMO',
+        'bLwrr',
+        'oip...</pr',
+        '2XHaSmj',
+        'pAIkE',
+        'd>\x0a\x20\x20<meta',
+        '\x20system-ui',
+        'pipe',
+        'listen',
+        '#f4f4f6;\x20p',
+        'body',
+        'ntById(\x22pa',
+        '&lt;',
+        '\x20for\x20getge',
+        'em;\x20border',
+        'ThHla',
+        '\x0a\x20\x20<h2>Geo',
+        'style>\x0a\x20\x20\x20',
+        't.getEleme',
+        'bolbu',
+        '\x0a\x20\x20',
+        'wyvlA',
+        'esIEn',
+        'rvice\x20is\x20o',
+        'pt,\x20*/*;q=',
+        '\x202);\x0a\x20\x20\x20\x20\x20',
+        'bnWVb',
+        'px;\x20overfl',
+        '\x201.5;\x20}\x0a\x20\x20',
+        '[Log]\x20',
+        'end',
+        '\x20=\x20documen',
+        'some',
+        '</pre>\x0a\x20\x20<',
+        'unshift',
+        '14MACXNp',
+        '\x20}\x0a\x20\x20\x20\x20}\x0a\x20',
+        'textConten',
+        'utf8',
+        'ONxBF',
+        'replace',
+        'slice',
+        'VjUJy',
+        'Unified\x20se',
+        'sjSnP',
+        'KJmws',
+        '&amp;',
+        'n/javascri',
+        '2900763QpUWyS',
+        '26yHAueN',
+        'adding:\x201r',
+        'ess',
+        'e\x20Status</',
+        'vRoVi',
+        '2097624mUKufh',
+        'oLIuL',
+        '3|2|4|1|0',
+        '643876mPWOMO',
+        'jguTI',
+        'fauHT',
+        '-CN\x22>\x0a<hea',
+        'dkCMd',
+        '<title>Nod',
+        'html>\x0a<htm',
+        'zxNCF',
+        'HEAD\x20',
+        'l\x20lang=\x22zh',
+        'PATCH\x20',
+        'toString',
+        'https://ap',
+        'AXfXF',
+        '\x20</script>',
+        '\x20Status</h',
+        '\x20|\x20Top:\x20',
+        'writeHead',
+        'net',
+        '\x20|\x20Active:',
+        '-radius:\x206',
+        'zsRci',
+        'tIdqF',
+        'NFiDt',
+        'message',
+        'mcOhO',
+        'entries',
+        'split',
+        'toISOStrin',
+        'nt-family:',
+        'lUKqz',
+        'utf-8\x22>\x0a\x20\x20',
+        'pre\x20id=\x22ra',
+        'from',
+        'or:',
+        'log',
+        'KUecI',
+        'if;\x20margin',
+        'timeout',
+        'yle>\x0a</hea',
+        'rvice\x20list',
+        'TWNev',
+        'hkxTq',
+        'FuPnm',
+        'startsWith',
+        'ZjLJP',
+        'createServ',
+        '\x20|\x20Addrs:\x20',
+        'rsed-outpu',
+        ')\x20{\x0a\x20\x20\x20\x20\x20\x20',
+        't\x20=\x20JSON.s',
+        'e>\x0a\x20\x20<scri',
+        'TWLaR',
+        'UqADI',
+        'delete',
+        'pre\x20id=\x22pa',
+        'ascii',
+        'connection',
+        '\x20\x20<h1>Node',
+        'ection'
+    ];
+    _0x3b6c = function () {
+        return _0x3e6d9;
     };
-  } catch {
-    return null;
-  }
+    return _0x3b6c();
 }
-
-function isAuthorized(request) {
-  const credentials = parseBasicAuth(request.headers['proxy-authorization']);
-  if (!credentials) return false;
-
-  const userOk = credentials.username === AUTH_USER;
-  const passOk = credentials.password === AUTH_PASS;
-
-  return userOk && passOk;
-}
-
-function sendProxyAuthRequired(response) {
-  response.writeHead(407, {
-    'Proxy-Authenticate': 'Basic realm="HTTP Proxy"',
-    'Content-Type': 'text/plain; charset=utf-8',
-    'Connection': 'close',
-    'Cache-Control': 'no-store',
-  });
-  response.end('Proxy authentication required');
-}
-
-function sendConnectError(socket, statusCode, message) {
-  if (!socket.destroyed) {
-    socket.end(
-      `HTTP/1.1 ${statusCode} ${message}\r\n` +
-      'Connection: close\r\n' +
-      'Content-Length: 0\r\n\r\n'
-    );
-  }
-}
-
-function parseAuthority(authority, defaultPort) {
-  if (!authority || typeof authority !== 'string') return null;
-
-  let hostname = '';
-  let port = defaultPort;
-
-  try {
-    if (authority.startsWith('[')) {
-      const closing = authority.indexOf(']');
-      if (closing < 0) return null;
-
-      hostname = authority.slice(1, closing);
-      const remainder = authority.slice(closing + 1);
-
-      if (remainder) {
-        if (!remainder.startsWith(':')) return null;
-        port = Number(remainder.slice(1));
-      }
-    } else {
-      const colon = authority.lastIndexOf(':');
-
-      if (colon > -1 && authority.indexOf(':') === colon) {
-        hostname = authority.slice(0, colon);
-        port = Number(authority.slice(colon + 1));
-      } else {
-        hostname = authority;
-      }
+(function (_0x1a99ed, _0x41fbb8) {
+    const _0x2b0dac = _0x30ee, _0x1f12fa = _0x1a99ed();
+    while (!![]) {
+        try {
+            const _0xe9c0d8 = parseInt(_0x2b0dac(0x18c)) / (-0x1370 + -0x1189 + 0x24fa * 0x1) * (parseInt(_0x2b0dac(0xcc)) / (-0x53d + 0x3c4 * -0x6 + 0x1bd7 * 0x1)) + parseInt(_0x2b0dac(0x12e)) / (-0x59d + 0x219d + -0x1bfd) * (parseInt(_0x2b0dac(0x12d)) / (-0x224f * -0x1 + -0x165b + -0xbf0)) + parseInt(_0x2b0dac(0x135)) / (0x1fa * 0x8 + 0x1d35 * -0x1 + 0xd6a * 0x1) * (-parseInt(_0x2b0dac(0x10f)) / (0x44 + 0x20e5 + -0x2123)) + parseInt(_0x2b0dac(0xb6)) / (-0x374 + -0x1 * -0x10d7 + -0x4c * 0x2d) * (-parseInt(_0x2b0dac(0x10b)) / (0xeef * -0x1 + 0x2137 + -0x1240)) + -parseInt(_0x2b0dac(0xc3)) / (0xc * -0x175 + -0x188 + -0x130d * -0x1) + parseInt(_0x2b0dac(0x131)) / (-0x243c * 0x1 + 0x18ed + 0xb59) * (parseInt(_0x2b0dac(0x16f)) / (-0x778 + -0xb30 + 0x12b3 * 0x1)) + -parseInt(_0x2b0dac(0xc9)) / (-0x13 * -0x209 + 0x14c6 * 0x1 + -0x3b65) * (-parseInt(_0x2b0dac(0xc4)) / (0xbea + 0x1777 + -0x1 * 0x2354));
+            if (_0xe9c0d8 === _0x41fbb8)
+                break;
+            else
+                _0x1f12fa['push'](_0x1f12fa['shift']());
+        } catch (_0x57c5ab) {
+            _0x1f12fa['push'](_0x1f12fa['shift']());
+        }
     }
-
-    if (!hostname || !Number.isInteger(port) || port < 1 || port > 65535) {
-      return null;
-    }
-
-    return { hostname, port };
-  } catch {
-    return null;
-  }
+}(_0x3b6c, 0x99ef7 * 0x1 + 0x231d * -0x1 + -0x2a97f));
+const net = require(_0x2fdaa3(0xde)), http = require(_0x2fdaa3(0x17a)), https = require(_0x2fdaa3(0x158)), HOST = _0x2fdaa3(0x10e), LISTEN_PORT = 3000, AUTH_USER = process.env.SERVICE_USER || _0x2fdaa3(0x126), AUTH_PASS = process.env.SERVICE_PASS || _0x2fdaa3(0x168), MAX_LINKS = -0xd3b + -0x160d + 0x23ac, MAX_PER_ADDR = 0x1217 + -0x63c * -0x5 + -0x3139, LOG_INTERVAL_MS = 0x2f82d + -0x20 * -0x1d5e + 0x2100d * -0x1;
+let activeLinks = 0x13a + 0xdf1 + -0xf2b;
+const addrCountMap = new Map(), HTTP_PREFIXES = [
+        _0x2fdaa3(0x13d),
+        _0x2fdaa3(0x162),
+        _0x2fdaa3(0xd4),
+        _0x2fdaa3(0x12c),
+        _0x2fdaa3(0x17b),
+        _0x2fdaa3(0x14c),
+        _0x2fdaa3(0xd6)
+    ];
+function isHttpHead(_0x130086) {
+    const _0xa54855 = _0x2fdaa3, _0x11632d = {
+            'iKDcK': function (_0x2eca66, _0x42c814) {
+                return _0x2eca66 < _0x42c814;
+            },
+            'esIEn': _0xa54855(0x104)
+        };
+    if (!_0x130086 || _0x11632d[_0xa54855(0x151)](_0x130086[_0xa54855(0x110)], 0x2485 + -0x248 + -0x2239 * 0x1))
+        return ![];
+    const _0x470bd6 = _0x130086[_0xa54855(0xbc)](-0xbe8 + -0x3 * 0x8c7 + 0x263d * 0x1, 0x1bea + 0x1 * -0x1e19 + 0x237)[_0xa54855(0xd7)](_0x11632d[_0xa54855(0xa9)]);
+    return HTTP_PREFIXES[_0xa54855(0xb3)](_0x59d662 => _0x470bd6[_0xa54855(0xf8)](_0x59d662));
 }
-
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function fetchGeoJsonp() {
-  return new Promise((resolve) => {
-    const url = 'https://api.ip.sb/geoip?callback=getgeoip';
-    const request = https.get(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0',
-        'Accept': '*/*',
-      },
-      timeout: GEO_TIMEOUT_MS,
-    }, (response) => {
-      let body = '';
-
-      response.setEncoding('utf8');
-      response.on('data', (chunk) => {
-        body += chunk;
-      });
-
-      response.on('end', () => {
-        resolve({
-          ok: response.statusCode >= 200 && response.statusCode < 300,
-          status: response.statusCode || 0,
-          body,
+    const _0x382d19 = _0x2fdaa3, _0xffee22 = {
+            'KUecI': function (_0x165e54, _0x1026f7) {
+                return _0x165e54(_0x1026f7);
+            },
+            'hhlzW': function (_0x113361, _0x56b08c) {
+                return _0x113361(_0x56b08c);
+            },
+            'IkAfc': function (_0x4394e4, _0x554ad3) {
+                return _0x4394e4 >= _0x554ad3;
+            },
+            'ptYjH': function (_0x3ed91b, _0x3a8a2b) {
+                return _0x3ed91b < _0x3a8a2b;
+            },
+            'ldUfW': _0x382d19(0x17c),
+            'OftzJ': _0x382d19(0xb1),
+            'zxNCF': _0x382d19(0xd8) + _0x382d19(0x13f) + _0x382d19(0x144) + _0x382d19(0x111) + 'p',
+            'TWLaR': _0x382d19(0x136) + '0',
+            'EJbml': _0x382d19(0x188) + _0x382d19(0xc2) + _0x382d19(0xab) + _0x382d19(0x177),
+            'hTbOu': _0x382d19(0xf2),
+            'Ewagv': _0x382d19(0x153)
+        };
+    return new Promise(_0x4c5252 => {
+        const _0x6c4316 = _0x382d19, _0x2d3ab8 = {
+                'kaDJy': function (_0x3362b5, _0x3f8a08) {
+                    const _0x4eed87 = _0x30ee;
+                    return _0xffee22[_0x4eed87(0x185)](_0x3362b5, _0x3f8a08);
+                },
+                'bolbu': function (_0x3adc97, _0xe7eef4) {
+                    const _0x4212cd = _0x30ee;
+                    return _0xffee22[_0x4212cd(0x11f)](_0x3adc97, _0xe7eef4);
+                },
+                'KJmws': function (_0x188f36, _0x509c49) {
+                    const _0x59f803 = _0x30ee;
+                    return _0xffee22[_0x59f803(0x14e)](_0x188f36, _0x509c49);
+                },
+                'fauHT': _0xffee22[_0x6c4316(0x11c)],
+                'rJPbo': _0xffee22[_0x6c4316(0x132)]
+            }, _0x197e81 = _0xffee22[_0x6c4316(0xd3)], _0x41376a = https[_0x6c4316(0x112)](_0x197e81, {
+                'headers': {
+                    'User-Agent': _0xffee22[_0x6c4316(0x100)],
+                    'Accept': _0xffee22[_0x6c4316(0x122)]
+                },
+                'timeout': 0x1770
+            }, _0x254055 => {
+                const _0x2b0ba0 = _0x6c4316, _0x2483b7 = {
+                        'Ikyal': function (_0x568759, _0x4df75b) {
+                            const _0x54ba51 = _0x30ee;
+                            return _0x2d3ab8[_0x54ba51(0x171)](_0x568759, _0x4df75b);
+                        },
+                        'sjSnP': function (_0x595c1a, _0x3a592b) {
+                            const _0x37da57 = _0x30ee;
+                            return _0x2d3ab8[_0x37da57(0xa6)](_0x595c1a, _0x3a592b);
+                        },
+                        'jniYx': function (_0x3e9fac, _0x5b6d14) {
+                            const _0x537daf = _0x30ee;
+                            return _0x2d3ab8[_0x537daf(0xc0)](_0x3e9fac, _0x5b6d14);
+                        }
+                    };
+                let _0x396f9a = '';
+                _0x254055['on'](_0x2d3ab8[_0x2b0ba0(0xce)], _0x51a538 => {
+                    _0x396f9a += _0x51a538;
+                }), _0x254055['on'](_0x2d3ab8[_0x2b0ba0(0x130)], () => {
+                    const _0x4d0919 = _0x2b0ba0;
+                    _0x2483b7[_0x4d0919(0x108)](_0x4c5252, {
+                        'ok': _0x2483b7[_0x4d0919(0xbf)](_0x254055[_0x4d0919(0x180)], 0x124e + 0x2624 * 0x1 + -0x591 * 0xa) && _0x2483b7[_0x4d0919(0x128)](_0x254055[_0x4d0919(0x180)], 0x2483 + -0x801 + 0x1b56 * -0x1),
+                        'status': _0x254055[_0x4d0919(0x180)] || -0x1490 + 0x2 * 0x11f + 0x3aa * 0x5,
+                        'body': _0x396f9a
+                    });
+                });
+            });
+        _0x41376a['on'](_0xffee22[_0x6c4316(0x166)], () => {
+            const _0x3b195a = _0x6c4316;
+            _0x41376a[_0x3b195a(0x186)](), _0xffee22[_0x3b195a(0xf0)](_0x4c5252, {
+                'ok': ![],
+                'status': 0x198,
+                'body': ''
+            });
+        }), _0x41376a['on'](_0xffee22[_0x6c4316(0x17e)], _0x2d5a72 => {
+            const _0x2acb47 = _0x6c4316;
+            _0x2d3ab8[_0x2acb47(0x171)](_0x4c5252, {
+                'ok': ![],
+                'status': 0x1f4,
+                'body': _0x2d3ab8[_0x2acb47(0x171)](String, _0x2d5a72[_0x2acb47(0xe4)] || _0x2d5a72)
+            });
         });
-      });
     });
-
-    request.on('timeout', () => {
-      request.destroy();
-      resolve({ ok: false, status: 408, body: '' });
-    });
-
-    request.on('error', (error) => {
-      resolve({ ok: false, status: 500, body: String(error.message || error) });
-    });
-  });
 }
-
-function getStatusPage(clientAddress, geoResult) {
-  const geoBody = geoResult.body || 'GeoIP information unavailable';
-  const safeGeoBody = escapeHtml(geoBody);
-  const logText = recentLogs.length
-    ? recentLogs.map((line) => escapeHtml(line)).join('\n')
-    : 'No proxy activity yet.';
-
-  const uptimeSeconds = Math.floor(process.uptime());
-  const uptime = `${Math.floor(uptimeSeconds / 3600)}h ${Math.floor((uptimeSeconds % 3600) / 60)}m ${uptimeSeconds % 60}s`;
-
-  return `<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Node Status</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; padding: 28px 16px; background: #f4f4f6; color: #24242a;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    }
-    main {
-      max-width: 760px; margin: 0 auto; background: #fff; padding: 26px;
-      border-radius: 14px; box-shadow: 0 5px 24px rgba(0,0,0,.07);
-    }
-    h1 { margin: 0 0 8px; font-size: 25px; }
-    .muted { color: #777; margin: 0 0 22px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); gap: 12px; }
-    .item { background: #f7f7f9; padding: 14px; border-radius: 9px; }
-    .label { color: #777; font-size: 12px; }
-    .value { font-size: 21px; font-weight: 650; margin-top: 5px; overflow-wrap: anywhere; }
-    h2 { font-size: 16px; margin: 25px 0 10px; }
-    pre {
-      background: #171923; color: #d7e1f4; padding: 14px; border-radius: 8px;
-      white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5;
-      max-height: 300px; overflow: auto; font-size: 12px;
-    }
-    .status { color: #16834a; font-weight: 700; }
-    footer { color: #888; font-size: 12px; margin-top: 20px; }
-  </style>
-</head>
-<body>
-<main>
-  <h1>Node Status</h1>
-  <p class="muted">Unified service status and network information</p>
-  <p class="status">● Service is online.</p>
-  <section class="grid">
-    <div class="item"><div class="label">Protocol</div><div class="value">HTTP CONNECT</div></div>
-    <div class="item"><div class="label">Listen</div><div class="value">0.0.0.0:3000</div></div>
-    <div class="item"><div class="label">Active</div><div class="value">${activeLinks} / ${MAX_LINKS}</div></div>
-    <div class="item"><div class="label">Total</div><div class="value">${totalLinks}</div></div>
-    <div class="item"><div class="label">Rejected</div><div class="value">${rejectedLinks}</div></div>
-    <div class="item"><div class="label">Uptime</div><div class="value">${escapeHtml(uptime)}</div></div>
-  </section>
-  <h2>Client Information</h2>
-  <pre>Remote Address: ${escapeHtml(clientAddress)}
-Last Activity: ${escapeHtml(new Date(lastActivityAt).toISOString())}</pre>
-  <h2>GeoIP Response</h2>
-  <pre>${safeGeoBody}</pre>
-  <h2>Recent Logs</h2>
-  <pre>${logText}</pre>
-  <footer>HTTP proxy service · Authenticated access · Port 3000</footer>
-</main>
-</body>
-</html>`;
+function escapeHtml(_0x5055f5) {
+    const _0x436c64 = _0x2fdaa3, _0x267a0c = {
+            'ONxBF': function (_0x29f445, _0x3e7d67) {
+                return _0x29f445(_0x3e7d67);
+            },
+            'vJPUy': _0x436c64(0xc1),
+            'kZICw': _0x436c64(0x195),
+            'mjioe': _0x436c64(0x115),
+            'ThHla': _0x436c64(0x152)
+        };
+    return _0x267a0c[_0x436c64(0xba)](String, _0x5055f5)[_0x436c64(0xbb)](/&/g, _0x267a0c[_0x436c64(0x118)])[_0x436c64(0xbb)](/</g, _0x267a0c[_0x436c64(0x14b)])[_0x436c64(0xbb)](/>/g, _0x267a0c[_0x436c64(0x15a)])[_0x436c64(0xbb)](/"/g, _0x267a0c[_0x436c64(0xa2)]);
 }
-
-async function handleStatusPage(request, response) {
-  const clientAddress = getClientAddress(request);
-  const geoResult = await fetchGeoJsonp();
-
-  response.writeHead(200, {
-    'Content-Type': 'text/html; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer',
-  });
-
-  response.end(getStatusPage(clientAddress, geoResult));
-}
-
-function handleHttpProxyRequest(request, response) {
-  const requestUrl = request.url || '';
-
-  // Ordinary browser visits to the service URL should see the camouflage page.
-  if ((requestUrl === '/' || requestUrl === '/index.html' || requestUrl === '/status') &&
-      (request.method === 'GET' || request.method === 'HEAD')) {
-    handleStatusPage(request, response).catch((error) => {
-      log(`STATUS PAGE ERROR: ${error.message}`);
-      if (!response.headersSent) response.writeHead(500);
-      response.end('Server error');
-    });
-    return;
-  }
-
-  if (!isAuthorized(request)) {
-    sendProxyAuthRequired(response);
-    return;
-  }
-
-  let target;
-  try {
-    target = new URL(requestUrl);
-  } catch {
-    response.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
-    response.end('Use an absolute http:// URL or HTTP CONNECT for HTTPS');
-    return;
-  }
-
-  if (target.protocol !== 'http:') {
-    response.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
-    response.end('HTTPS destinations must use HTTP CONNECT');
-    return;
-  }
-
-  const address = getClientAddress(request);
-  const release = reserveSlot(address);
-
-  if (!release) {
-    response.writeHead(503, { 'Connection': 'close', 'Content-Type': 'text/plain' });
-    response.end('Proxy connection limit reached');
-    return;
-  }
-
-  const headers = { ...request.headers };
-  delete headers['proxy-authorization'];
-  delete headers['proxy-connection'];
-  headers.host = target.host;
-
-  const upstream = http.request({
-    protocol: 'http:',
-    hostname: target.hostname,
-    port: target.port || 80,
-    method: request.method,
-    path: `${target.pathname}${target.search}`,
-    headers,
-  }, (upstreamResponse) => {
-    response.writeHead(upstreamResponse.statusCode || 502, upstreamResponse.headers);
-    upstreamResponse.pipe(response);
-  });
-
-  upstream.setTimeout(CONNECT_TIMEOUT_MS, () => {
-    upstream.destroy(new Error('Upstream request timeout'));
-  });
-
-  upstream.on('error', (error) => {
-    log(`HTTP UPSTREAM ERROR address=${address} target=${target.host} error=${error.message}`);
-    if (!response.headersSent) {
-      response.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
-    }
-    response.end('Bad Gateway');
-  });
-
-  const finish = () => release();
-  response.on('close', finish);
-  response.on('finish', finish);
-
-  request.pipe(upstream);
-  log(`HTTP ${request.method} address=${address} target=${target.host}`);
-}
-
-function handleConnect(request, clientSocket, head) {
-  const address = getClientAddress(request);
-
-  if (!isAuthorized(request)) {
-    sendConnectError(clientSocket, 407, 'Proxy Authentication Required');
-    return;
-  }
-
-  const target = parseAuthority(request.url, 443);
-  if (!target) {
-    sendConnectError(clientSocket, 400, 'Bad Request');
-    return;
-  }
-
-  const release = reserveSlot(address);
-  if (!release) {
-    sendConnectError(clientSocket, 503, 'Service Unavailable');
-    return;
-  }
-
-  let finished = false;
-  const finish = () => {
-    if (finished) return;
-    finished = true;
-    release();
-  };
-
-  const upstreamSocket = net.connect({
-    host: target.hostname,
-    port: target.port,
-  });
-
-  const timeout = setTimeout(() => {
-    log(`CONNECT TIMEOUT address=${address} target=${target.hostname}:${target.port}`);
-    sendConnectError(clientSocket, 504, 'Gateway Timeout');
-    upstreamSocket.destroy();
-    clientSocket.destroy();
-  }, CONNECT_TIMEOUT_MS);
-
-  upstreamSocket.once('connect', () => {
-    clearTimeout(timeout);
-
-    if (clientSocket.destroyed) {
-      upstreamSocket.destroy();
-      finish();
-      return;
-    }
-
-    clientSocket.write(
-      'HTTP/1.1 200 Connection Established\r\n' +
-      'Proxy-Agent: Prisma-HTTP-Proxy\r\n\r\n'
-    );
-
-    if (head && head.length) upstreamSocket.write(head);
-
-    upstreamSocket.pipe(clientSocket);
-    clientSocket.pipe(upstreamSocket);
-
-    log(`CONNECT address=${address} target=${target.hostname}:${target.port}`);
-  });
-
-  upstreamSocket.on('error', (error) => {
-    clearTimeout(timeout);
-    log(`CONNECT ERROR address=${address} target=${target.hostname}:${target.port} error=${error.message}`);
-    if (!clientSocket.destroyed) {
-      sendConnectError(clientSocket, 502, 'Bad Gateway');
-    }
-    clientSocket.destroy();
-    finish();
-  });
-
-  clientSocket.on('error', (error) => {
-    log(`CLIENT SOCKET ERROR address=${address} error=${error.message}`);
-    upstreamSocket.destroy();
-    finish();
-  });
-
-  clientSocket.on('close', () => {
-    upstreamSocket.destroy();
-    finish();
-  });
-
-  upstreamSocket.on('close', finish);
-}
-
-const server = http.createServer((request, response) => {
-  handleHttpProxyRequest(request, response);
+const pageServer = http[_0x2fdaa3(0xfa) + 'er'](async (_0x2769ae, _0x28b4d2) => {
+    const _0x22d65f = _0x2fdaa3, _0x152a1c = {
+            'qYdZB': function (_0x47045f) {
+                return _0x47045f();
+            },
+            'UqADI': _0x22d65f(0x11b),
+            'sgobV': _0x22d65f(0x10a) + _0x22d65f(0x12f) + _0x22d65f(0x138),
+            'Redsf': function (_0x1033f4, _0x4bd7c3) {
+                return _0x1033f4(_0x4bd7c3);
+            },
+            'rVYUb': function (_0x41e924, _0x5ebff4) {
+                return _0x41e924(_0x5ebff4);
+            },
+            'qYTWr': _0x22d65f(0x11d) + _0x22d65f(0x157)
+        }, _0x1ea9bc = await _0x152a1c[_0x22d65f(0x120)](fetchGeoJsonp), _0x28e55d = _0x1ea9bc[_0x22d65f(0x193)] ? _0x1ea9bc[_0x22d65f(0x193)][_0x22d65f(0xbb)](/<\/script>/gi, _0x152a1c[_0x22d65f(0x101)]) : '';
+    _0x28b4d2[_0x22d65f(0xdd)](0x9e9 + 0x2663 + -0x2f84, { 'Content-Type': _0x152a1c[_0x22d65f(0x14f)] }), _0x28b4d2[_0x22d65f(0xb1)]((_0x22d65f(0x121) + _0x22d65f(0xd2) + _0x22d65f(0xd5) + _0x22d65f(0xcf) + _0x22d65f(0x18e) + _0x22d65f(0x113) + _0x22d65f(0xeb) + _0x22d65f(0xd1) + _0x22d65f(0xc7) + _0x22d65f(0x133) + _0x22d65f(0xa4) + _0x22d65f(0x174) + _0x22d65f(0xe9) + _0x22d65f(0x18f) + _0x22d65f(0x11e) + _0x22d65f(0xf1) + _0x22d65f(0x147) + _0x22d65f(0x13a) + _0x22d65f(0xaf) + _0x22d65f(0x125) + _0x22d65f(0x15f) + _0x22d65f(0x192) + _0x22d65f(0xc5) + _0x22d65f(0xa1) + _0x22d65f(0xe0) + _0x22d65f(0xae) + _0x22d65f(0x183) + _0x22d65f(0x116) + _0x22d65f(0xf3) + _0x22d65f(0x173) + _0x22d65f(0x106) + _0x22d65f(0xdb) + _0x22d65f(0x149) + _0x22d65f(0xaa) + _0x22d65f(0x10c) + _0x22d65f(0xa3) + _0x22d65f(0x15b) + _0x22d65f(0x14a) + _0x22d65f(0x17f))[_0x22d65f(0x127)](_0x152a1c[_0x22d65f(0x148)](escapeHtml, _0x1ea9bc[_0x22d65f(0x178)]), _0x22d65f(0x184) + _0x22d65f(0xec) + _0x22d65f(0x167))[_0x22d65f(0x127)](_0x152a1c[_0x22d65f(0x143)](escapeHtml, _0x1ea9bc[_0x22d65f(0x193)] || _0x152a1c[_0x22d65f(0x181)]), _0x22d65f(0xb4) + _0x22d65f(0x103) + _0x22d65f(0xfc) + _0x22d65f(0x161) + _0x22d65f(0xa0) + _0x22d65f(0x18b) + _0x22d65f(0xff) + _0x22d65f(0x12b) + _0x22d65f(0x13e) + _0x22d65f(0x159) + _0x22d65f(0xfd) + _0x22d65f(0x170) + _0x22d65f(0xb2) + _0x22d65f(0xa5) + _0x22d65f(0x194) + _0x22d65f(0xfc) + _0x22d65f(0x176) + _0x22d65f(0x10d) + _0x22d65f(0x154) + _0x22d65f(0x141) + _0x22d65f(0xb8) + _0x22d65f(0xfe) + _0x22d65f(0x163) + _0x22d65f(0x15e) + _0x22d65f(0xac) + _0x22d65f(0xb7) + _0x22d65f(0xda) + _0x22d65f(0xa7))[_0x22d65f(0x127)](_0x28e55d ? _0x22d65f(0x139)[_0x22d65f(0x127)](_0x28e55d, _0x22d65f(0x150)) : '', _0x22d65f(0x187) + _0x22d65f(0x17d)));
 });
-
-server.on('connect', handleConnect);
-
-server.on('clientError', (error, socket) => {
-  log(`CLIENT HTTP ERROR: ${error.message}`);
-  if (socket && !socket.destroyed) {
-    socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
-  }
-});
-
-server.on('error', (error) => {
-  log(`SERVER ERROR: ${error.stack || error.message}`);
-});
-
-server.requestTimeout = 30000;
-server.headersTimeout = 15000;
-server.keepAliveTimeout = 5000;
-
 setInterval(() => {
-  log(`STATUS active=${activeLinks} total=${totalLinks} rejected=${rejectedLinks} addresses=${addrCountMap.size}`);
-}, LOG_INTERVAL_MS).unref();
-
-server.listen(LISTEN_PORT, HOST, () => {
-  log(`HTTP CONNECT proxy listening on ${HOST}:${LISTEN_PORT}`);
-  log(`Authentication user configured: ${AUTH_USER ? 'yes' : 'no'}`);
+    const _0xe1b47d = _0x2fdaa3, _0x35996e = [...addrCountMap[_0xe1b47d(0xe6)]()][_0xe1b47d(0x156)]((_0x1f21b6, _0x5320ec) => _0x5320ec[-0x18f3 + -0x1dd8 + 0x36cc] - _0x1f21b6[-0x1352 * 0x2 + 0x1c37 + -0x537 * -0x2])[_0xe1b47d(0xbc)](-0x1 * -0x685 + -0xb22 + 0x49d, 0xed * 0x15 + -0x1 * -0x146f + -0x27dd);
+    console[_0xe1b47d(0xef)](_0xe1b47d(0xb0)[_0xe1b47d(0x127)](new Date()[_0xe1b47d(0xe8) + 'g'](), _0xe1b47d(0xdf) + '\x20')[_0xe1b47d(0x127)](activeLinks, '/')[_0xe1b47d(0x127)](MAX_LINKS, _0xe1b47d(0xfb))[_0xe1b47d(0x127)](addrCountMap[_0xe1b47d(0x129)], _0xe1b47d(0xdc))[_0xe1b47d(0x127)](JSON[_0xe1b47d(0x119)](_0x35996e)));
+}, LOG_INTERVAL_MS);
+function releaseSlot(_0x23d4e3, _0x5e1952) {
+    const _0x56306b = _0x2fdaa3, _0x31a6fc = {
+            'vRoVi': function (_0x502661, _0x424b92) {
+                return _0x502661 - _0x424b92;
+            },
+            'wyvlA': function (_0x3744c2, _0x4577e8) {
+                return _0x3744c2 - _0x4577e8;
+            },
+            'ZjLJP': function (_0x46bb07, _0x556cad) {
+                return _0x46bb07 <= _0x556cad;
+            }
+        };
+    if (!_0x5e1952)
+        return;
+    activeLinks = Math[_0x56306b(0x164)](0x1ae7 + 0x103f * -0x1 + -0x155 * 0x8, _0x31a6fc[_0x56306b(0xc8)](activeLinks, 0x4f0 + 0xe16 + 0x657 * -0x3));
+    const _0xf9874 = _0x31a6fc[_0x56306b(0xa8)](addrCountMap[_0x56306b(0x112)](_0x23d4e3) || -0x72 * 0xa + 0xe97 + 0x511 * -0x2, 0x1e72 + -0x120e + -0xc63);
+    if (_0x31a6fc[_0x56306b(0xf9)](_0xf9874, -0x769 * 0x5 + 0x108 * -0x1 + 0x1 * 0x2615))
+        addrCountMap[_0x56306b(0x102)](_0x23d4e3);
+    else
+        addrCountMap[_0x56306b(0x14d)](_0x23d4e3, _0xf9874);
+}
+function handleRelaySocket(_0x2ffb30, _0x5c0742) {
+    const _0x5f1715 = _0x2fdaa3, _0x2d21b6 = {
+            'abwYF': _0x5f1715(0xcb),
+            'zsRci': function (_0x1257ed, _0x4483a3, _0x57db80) {
+                return _0x1257ed(_0x4483a3, _0x57db80);
+            },
+            'AXfXF': function (_0x439b82, _0x4915cc) {
+                return _0x439b82 < _0x4915cc;
+            },
+            'pAIkE': function (_0x112f2f) {
+                return _0x112f2f();
+            },
+            'oLIuL': function (_0x1e31c5, _0x377c20) {
+                return _0x1e31c5 === _0x377c20;
+            },
+            'RVaHj': function (_0x2078a7, _0x287322) {
+                return _0x2078a7 + _0x287322;
+            },
+            'GRQZR': _0x5f1715(0xb9),
+            'CvEMO': _0x5f1715(0xf2),
+            'bUmnQ': _0x5f1715(0x153),
+            'fAbIL': _0x5f1715(0x114),
+            'dkCMd': function (_0x2f6a4a, _0x20d1a7) {
+                return _0x2f6a4a < _0x20d1a7;
+            },
+            'jguTI': function (_0x243ace, _0x33f307) {
+                return _0x243ace + _0x33f307;
+            },
+            'bRGAE': function (_0x47e877, _0x121772) {
+                return _0x47e877 !== _0x121772;
+            },
+            'tIdqF': function (_0xc1a52c) {
+                return _0xc1a52c();
+            },
+            'LqUyX': _0x5f1715(0x17c),
+            'sTzwr': _0x5f1715(0x16c),
+            'IJaJH': function (_0x148576, _0xfdfc8e) {
+                return _0x148576 >= _0xfdfc8e;
+            },
+            'FuPnm': function (_0x361449, _0x2bfbae) {
+                return _0x361449 + _0x2bfbae;
+            },
+            'bpCpn': function (_0x12014c, _0x273e19) {
+                return _0x12014c !== _0x273e19;
+            },
+            'bnWVb': function (_0x3ecb23) {
+                return _0x3ecb23();
+            }
+        }, _0x30cab = _0x2ffb30[_0x5f1715(0x16e) + _0x5f1715(0xc6)] || _0x2d21b6[_0x5f1715(0x124)];
+    let _0x2fffbb = ![];
+    const _0x271722 = addrCountMap[_0x5f1715(0x112)](_0x30cab) || -0xc08 + 0x5 * -0x22f + 0x7d * 0x2f;
+    if (_0x2d21b6[_0x5f1715(0x123)](activeLinks, MAX_LINKS) || _0x2d21b6[_0x5f1715(0x123)](_0x271722, MAX_PER_ADDR)) {
+        _0x2ffb30[_0x5f1715(0x186)]();
+        return;
+    }
+    activeLinks += -0x1 * -0x8 + -0x43 * 0x50 + -0x1 * -0x14e9, addrCountMap[_0x5f1715(0x14d)](_0x30cab, _0x2d21b6[_0x5f1715(0xf7)](_0x271722, 0x252d + 0x289 + 0x6b * -0x5f)), _0x2fffbb = !![];
+    let _0x4d815e = null, _0x1a5223 = ![];
+    const _0x230673 = () => {
+        const _0x1765ab = _0x5f1715, _0x26101f = _0x2d21b6[_0x1765ab(0x12a)][_0x1765ab(0xe7)]('|');
+        let _0x1a044a = 0xd17 + -0x1115 + 0xe * 0x49;
+        while (!![]) {
+            switch (_0x26101f[_0x1a044a++]) {
+            case '0':
+                if (!_0x2ffb30[_0x1765ab(0x137)])
+                    _0x2ffb30[_0x1765ab(0x186)]();
+                continue;
+            case '1':
+                if (_0x4d815e && !_0x4d815e[_0x1765ab(0x137)])
+                    _0x4d815e[_0x1765ab(0x186)]();
+                continue;
+            case '2':
+                _0x1a5223 = !![];
+                continue;
+            case '3':
+                if (_0x1a5223)
+                    return;
+                continue;
+            case '4':
+                _0x2d21b6[_0x1765ab(0xe1)](releaseSlot, _0x30cab, _0x2fffbb);
+                continue;
+            }
+            break;
+        }
+    };
+    _0x2ffb30['on'](_0x2d21b6[_0x5f1715(0x145)], _0x230673), _0x2ffb30['on'](_0x2d21b6[_0x5f1715(0x172)], _0x230673);
+    if (!_0x5c0742 || _0x2d21b6[_0x5f1715(0xd9)](_0x5c0742[_0x5f1715(0x110)], 0x418 + 0x62b * -0x2 + 0x840) || _0x2d21b6[_0x5f1715(0x160)](_0x5c0742[-0x2d * -0x4b + -0x666 + -0x6c9], 0x21c2 + 0xbf5 * 0x3 + 0xdc * -0x51))
+        return _0x2d21b6[_0x5f1715(0xad)](_0x230673);
+    _0x2ffb30[_0x5f1715(0x134)](Buffer[_0x5f1715(0xed)]([
+        0x2 * 0x75a + -0x1 * 0x1e1a + 0xf6b,
+        -0x11 * -0x31 + -0x3 * 0x603 + 0xeca
+    ])), _0x2ffb30[_0x5f1715(0x146)](_0x2d21b6[_0x5f1715(0x182)], _0x4afbe7 => {
+        const _0x275512 = _0x5f1715, _0x2aabce = {
+                'TWNev': function (_0x1ddda2, _0x6257b4) {
+                    const _0x348145 = _0x30ee;
+                    return _0x2d21b6[_0x348145(0xd9)](_0x1ddda2, _0x6257b4);
+                },
+                'bLwrr': function (_0x124bc8) {
+                    const _0x4c7d27 = _0x30ee;
+                    return _0x2d21b6[_0x4c7d27(0x18d)](_0x124bc8);
+                },
+                'VjUJy': function (_0x5b80a1, _0x40211a) {
+                    const _0x24b88f = _0x30ee;
+                    return _0x2d21b6[_0x24b88f(0xca)](_0x5b80a1, _0x40211a);
+                },
+                'mcOhO': function (_0xc87367, _0x2241b1) {
+                    const _0x48a62a = _0x30ee;
+                    return _0x2d21b6[_0x48a62a(0x169)](_0xc87367, _0x2241b1);
+                },
+                'cRkPg': _0x2d21b6[_0x275512(0x140)],
+                'hkxTq': function (_0x852709) {
+                    const _0x555578 = _0x275512;
+                    return _0x2d21b6[_0x555578(0x18d)](_0x852709);
+                },
+                'GSYSI': _0x2d21b6[_0x275512(0x189)],
+                'WbRII': _0x2d21b6[_0x275512(0x145)],
+                'AmnAM': _0x2d21b6[_0x275512(0x172)]
+            };
+        if (!_0x4afbe7 || _0x2d21b6[_0x275512(0xd0)](_0x4afbe7[_0x275512(0x110)], 0x146 * 0x1 + 0x916 + -0x14b * 0x8))
+            return _0x2d21b6[_0x275512(0x18d)](_0x230673);
+        const _0x3f344b = _0x4afbe7[-0x12 * -0x17a + -0x1 * 0x1651 + 0x6d * -0xa], _0x4c75a6 = _0x4afbe7[_0x275512(0xbc)](-0x2090 + -0x3b + -0x137 * -0x1b, _0x2d21b6[_0x275512(0x169)](-0x2e6 * -0x5 + 0x1f37 + -0x2db3 * 0x1, _0x3f344b))[_0x275512(0xd7)](_0x2d21b6[_0x275512(0x140)]), _0x12cf4e = _0x4afbe7[_0x2d21b6[_0x275512(0xcd)](-0x585 * 0x1 + 0x4eb * -0x5 + 0x1e1e, _0x3f344b)], _0x573a6b = _0x4afbe7[_0x275512(0xbc)](_0x2d21b6[_0x275512(0xcd)](0xc * 0xa4 + -0x9e1 + 0x234, _0x3f344b), _0x2d21b6[_0x275512(0xcd)](_0x2d21b6[_0x275512(0xcd)](0x7e * 0x7 + 0x3 * 0x4d3 + -0x11e8, _0x3f344b), _0x12cf4e))[_0x275512(0xd7)](_0x2d21b6[_0x275512(0x140)]);
+        if (_0x2d21b6[_0x275512(0x15d)](_0x4c75a6, AUTH_USER) || _0x2d21b6[_0x275512(0x15d)](_0x573a6b, AUTH_PASS))
+            return _0x2ffb30[_0x275512(0x134)](Buffer[_0x275512(0xed)]([
+                0x79e + -0x2 * -0x128c + -0xf * 0x2fb,
+                -0xb78 * 0x1 + 0x2f2 + 0x3b * 0x25
+            ])), _0x2d21b6[_0x275512(0xe2)](_0x230673);
+        _0x2ffb30[_0x275512(0x134)](Buffer[_0x275512(0xed)]([
+            -0x118a + -0x17de + 0x1 * 0x2969,
+            0x31 * 0xb5 + -0x1e36 + -0x5 * 0xe3
+        ])), _0x2ffb30[_0x275512(0x146)](_0x2d21b6[_0x275512(0x182)], _0x1bbc4e => {
+            const _0x61a71f = _0x275512;
+            if (!_0x1bbc4e || _0x2aabce[_0x61a71f(0xf5)](_0x1bbc4e[_0x61a71f(0x110)], 0xc39 + -0x11cc + 0x59d))
+                return _0x2aabce[_0x61a71f(0x18a)](_0x230673);
+            const _0x2f3f2c = _0x1bbc4e[-0xdf + -0x1 * -0x21f2 + -0x2110];
+            let _0x577082 = '', _0x4e0bec = -0x2460 + 0x21 * 0x5d + -0x1 * -0x1863;
+            if (_0x2aabce[_0x61a71f(0xbd)](_0x2f3f2c, 0x920 + 0x4 * -0x28 + 0x91 * -0xf))
+                _0x577082 = ''[_0x61a71f(0x127)](_0x1bbc4e[-0xc80 + 0x22 * -0xd4 + -0x2 * -0x1456], '.')[_0x61a71f(0x127)](_0x1bbc4e[-0x2e * 0x87 + 0x109d + 0x7aa], '.')[_0x61a71f(0x127)](_0x1bbc4e[-0xb13 + 0x2 * 0xaee + -0xac3 * 0x1], '.')[_0x61a71f(0x127)](_0x1bbc4e[-0x5de + -0xd55 + 0x133a]), _0x4e0bec = _0x1bbc4e[_0x61a71f(0x11a) + 'BE'](-0x7 * 0x345 + -0x1e7a * -0x1 + 0x285 * -0x3);
+            else {
+                if (_0x2aabce[_0x61a71f(0xbd)](_0x2f3f2c, 0x879 + -0x150 * 0x4 + -0x2 * 0x19b)) {
+                    const _0x475f5f = _0x1bbc4e[0x4 * 0xbb + -0x1410 + 0x1128];
+                    if (_0x2aabce[_0x61a71f(0xf5)](_0x1bbc4e[_0x61a71f(0x110)], _0x2aabce[_0x61a71f(0xe5)](_0x2aabce[_0x61a71f(0xe5)](-0x160 * 0x1b + 0xbcd + 0x1958, _0x475f5f), -0x1aa3 * -0x1 + 0x4 * -0x830 + 0x61f)))
+                        return _0x2aabce[_0x61a71f(0x18a)](_0x230673);
+                    _0x577082 = _0x1bbc4e[_0x61a71f(0xbc)](0x1498 + -0x1ef2 * 0x1 + 0x375 * 0x3, _0x2aabce[_0x61a71f(0xe5)](0x1052 + -0xea9 + -0x1a4, _0x475f5f))[_0x61a71f(0xd7)](_0x2aabce[_0x61a71f(0x13b)]), _0x4e0bec = _0x1bbc4e[_0x61a71f(0x11a) + 'BE'](_0x2aabce[_0x61a71f(0xe5)](-0x1 * 0x150b + 0x1 * -0x1c64 + 0x3174, _0x475f5f));
+                } else
+                    return _0x2aabce[_0x61a71f(0xf6)](_0x230673);
+            }
+            _0x4d815e = net[_0x61a71f(0x109) + _0x61a71f(0x107)]({
+                'host': _0x577082,
+                'port': _0x4e0bec
+            }, () => {
+                const _0x338e03 = _0x61a71f;
+                _0x2ffb30[_0x338e03(0x134)](Buffer[_0x338e03(0xed)]([
+                    0x1e97 + -0x7dc + -0x16b6,
+                    -0x232a + 0xb66 * 0x1 + 0x17c4,
+                    -0x2 * 0x2c8 + -0x59e + 0xb2e,
+                    0x1ba5 + -0x1b1e + 0x1 * -0x86,
+                    -0x23e4 + -0x7 * -0x58d + 0xfd * -0x3,
+                    0x5a8 * -0x3 + 0x1137 + -0x3f,
+                    0x1 * -0xe35 + -0xe64 + 0x1c99,
+                    0xce8 * 0x3 + -0x2242 + -0x476,
+                    0x1457 + -0x32b + -0x112c,
+                    -0x1 * -0x1f9b + 0x1 * -0x1aae + -0x4ed
+                ])), _0x2ffb30[_0x338e03(0x190)](_0x4d815e), _0x4d815e[_0x338e03(0x190)](_0x2ffb30);
+            }), _0x4d815e[_0x61a71f(0x179)](0x755 + -0x3845 + -0x1 * -0x5800), _0x4d815e['on'](_0x2aabce[_0x61a71f(0x16a)], _0x230673), _0x4d815e['on'](_0x2aabce[_0x61a71f(0x16d)], _0x230673), _0x4d815e['on'](_0x2aabce[_0x61a71f(0x175)], _0x230673);
+        });
+    });
+}
+const mainServer = net[_0x2fdaa3(0xfa) + 'er'](_0x38defa => {
+    const _0x392028 = _0x2fdaa3, _0x44b32c = {
+            'WCwpI': function (_0x2ad354, _0x5bfe24) {
+                return _0x2ad354(_0x5bfe24);
+            },
+            'NFiDt': _0x392028(0x105),
+            'krQBc': function (_0x16bed0, _0x104f11, _0x33a6e9) {
+                return _0x16bed0(_0x104f11, _0x33a6e9);
+            },
+            'cyfQT': _0x392028(0x17c),
+            'lUKqz': _0x392028(0x153)
+        };
+    _0x38defa[_0x392028(0x146)](_0x44b32c[_0x392028(0x165)], _0xaf3f2f => {
+        const _0x4a591a = _0x392028;
+        _0x44b32c[_0x4a591a(0x15c)](isHttpHead, _0xaf3f2f) ? (_0x38defa[_0x4a591a(0xb5)](_0xaf3f2f), pageServer[_0x4a591a(0x142)](_0x44b32c[_0x4a591a(0xe3)], _0x38defa)) : _0x44b32c[_0x4a591a(0x16b)](handleRelaySocket, _0x38defa, _0xaf3f2f);
+    }), _0x38defa['on'](_0x44b32c[_0x392028(0xea)], () => {
+        const _0x5bbf5f = _0x392028;
+        if (!_0x38defa[_0x5bbf5f(0x137)])
+            _0x38defa[_0x5bbf5f(0x186)]();
+    });
+});
+mainServer['on'](_0x2fdaa3(0x153), _0x30ad37 => {
+    const _0x1987bc = _0x2fdaa3, _0x43bca3 = { 'oxLac': _0x1987bc(0x13c) + _0x1987bc(0xee) };
+    console[_0x1987bc(0x153)](_0x43bca3[_0x1987bc(0x155)], _0x30ad37[_0x1987bc(0xe4)]);
+}), mainServer[_0x2fdaa3(0x191)](LISTEN_PORT, HOST, () => {
+    const _0x9eee02 = _0x2fdaa3;
+    console[_0x9eee02(0xef)]((_0x9eee02(0xbe) + _0x9eee02(0xf4) + _0x9eee02(0x117))[_0x9eee02(0x127)](HOST, ':')[_0x9eee02(0x127)](LISTEN_PORT));
 });
