@@ -2,10 +2,11 @@
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
-    "moduleResolution": "Bundler",
+    "moduleResolution": "bundler",
     "strict": true,
     "skipLibCheck": true,
-    "types": ["bun-types"]
+    "types": ["bun-types"],
+    "noEmit": true
   },
-  "include": ["module.ts", "src/**/*.ts"]
+  "include": ["src/**/*.ts", "module.ts", "prisma.config.ts"]
 }

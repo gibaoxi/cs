@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "prisma-http-proxy",
+      "name": "prisma-gist-cloud",
       "dependencies": {
         "@prisma/composer": "latest",
         "@prisma/composer-prisma-cloud": "latest",
