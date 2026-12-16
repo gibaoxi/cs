@@ -1,27 +1,21 @@
 {
-  "dependencies": {
-    "@prisma/composer": "latest",
-    "@prisma/composer-prisma-cloud": "latest",
-    "@prisma/orm-postgres": "8.0.0-rc.25",
-    "effect": "4.1.4",
-    "pg": "^8.22.0"
-  },
-  "description": "Prisma Compute 部署应用",
-  "devDependencies": {
-    "@types/pg": "^8.20.0",
-    "bun-types": "latest",
-    "prisma": "latest",
-    "typescript": "latest"
-  },
-  "name": "prisma-fileshare-demo",
+  "name": "prisma-compute-web",
+  "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "bun build src/server.ts --target=bun --outfile dist/server.mjs",
-    "dev": "prisma dev",
     "typecheck": "tsc --noEmit"
   },
-  "type": "module",
-  "version": "1.0.0",
+  "dependencies": {
+    "@prisma/composer": "0.40.0",
+    "@prisma/composer-prisma-cloud": "0.40.0",
+    "effect": "4.1.4"
+  },
+  "devDependencies": {
+    "bun-types": "1.4.5",
+    "typescript": "7.0.2"
+  },
   "overrides": {
     "@effect/platform-bun": "4.1.4",
     "@effect/platform-node": "4.1.4",
