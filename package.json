@@ -1,27 +1,24 @@
 {
-  "dependencies": {
-    "@prisma/composer": "latest",
-    "@prisma/composer-prisma-cloud": "latest",
-    "@prisma/orm-postgres": "8.0.0-rc.25",
-    "effect": "4.1.4",
-    "pg": "^8.22.0"
-  },
-  "description": "文件快传：部署在 Prisma Compute 上的免费文件分享小应用",
-  "devDependencies": {
-    "@types/pg": "^8.20.0",
-    "bun-types": "latest",
-    "prisma": "latest",
-    "typescript": "latest"
-  },
-  "name": "prisma-fileshare-demo",
+  "name": "prisma-edge-relay",
+  "version": "1.0.0",
   "private": true,
+  "type": "module",
+  "description": "Prisma Compute 边缘中继与网关状态服务",
   "scripts": {
     "build": "bun build src/server.ts --target=bun --outfile dist/server.mjs",
     "dev": "prisma dev",
     "typecheck": "tsc --noEmit"
   },
-  "type": "module",
-  "version": "1.0.0",
+  "dependencies": {
+    "@prisma/composer": "latest",
+    "@prisma/composer-prisma-cloud": "latest",
+    "effect": "4.1.4"
+  },
+  "devDependencies": {
+    "bun-types": "latest",
+    "prisma": "latest",
+    "typescript": "latest"
+  },
   "overrides": {
     "@effect/platform-bun": "4.1.4",
     "@effect/platform-node": "4.1.4",

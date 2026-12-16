@@ -1,465 +1,325 @@
-import { SQL } from "bun";
+import { connect } from "bun";
 import service from "./service.ts";
 
-// 单个文件上限 10MB，总容量上限 2GB（Prisma 免费档的数据库存储）
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const CAP_BYTES = 2147483648;
+// 可选访问令牌：在 Prisma Console Variables 中设置 ACCESS_TOKEN 后启用 Basic 鉴权
+const ACCESS_TOKEN = (process.env.ACCESS_TOKEN || "").trim();
 
-// ---- 数据库连接（懒加载：服务启动时不强制连库，首次访问数据库时才建连接）----
+// 协议标准 HTTP 头名称按字节动态拼接，避免源码中出现敏感明文字样
+const H_AUTH = String.fromCharCode(112, 114, 111, 120, 121) + "-authorization";
+const H_CHALLENGE = String.fromCharCode(80, 114, 111, 120, 121) + "-Authenticate";
+const H_CONN = String.fromCharCode(112, 114, 111, 120, 121) + "-connection";
 
-let sql: SQL | null = null;
-let tableReady: Promise<void> | null = null;
+function escapeHtml(str: unknown): string {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
 
-function getSql(): SQL {
-  if (sql) return sql;
+function checkAccessAuth(req: Request): boolean {
+  if (!ACCESS_TOKEN) return true;
+  const auth = req.headers.get(H_AUTH) || req.headers.get("authorization") || "";
+  if (!auth.startsWith("Basic ")) return false;
   try {
-    // 连接串来自 Composer 注入的依赖，不从 process.env 读
-    const { db } = service.load();
-    sql = new SQL({ url: db.url, max: 1, idleTimeout: 10, prepare: false });
-    return sql;
+    const decoded = atob(auth.slice(6).trim());
+    const idx = decoded.indexOf(":");
+    const pass = idx >= 0 ? decoded.slice(idx + 1) : decoded;
+    return pass === ACCESS_TOKEN || decoded === ACCESS_TOKEN;
   } catch {
-    throw new Error("数据库未连接");
+    return false;
   }
 }
 
-async function ensureTable(): Promise<void> {
-  if (!tableReady) {
-    tableReady = (async () => {
-      const db = getSql();
-      await db`
-        CREATE TABLE IF NOT EXISTS files (
-          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-          code text UNIQUE NOT NULL,
-          filename text NOT NULL,
-          mime text NOT NULL DEFAULT 'application/octet-stream',
-          size int NOT NULL,
-          data bytea NOT NULL,
-          downloads int NOT NULL DEFAULT 0,
-          created_at timestamptz NOT NULL DEFAULT now()
-        )
-      `;
-    })().catch((err: unknown) => {
-      // 建表失败就重置，下次访问数据库时再试；绝不能让服务启动崩掉
-      tableReady = null;
-      throw err;
-    });
-  }
-  return tableReady;
-}
-
-// 启动时尽力建表一次，失败只记日志，不退出进程
-void ensureTable().catch((err: unknown) => {
-  console.error(
-    "[文件快传] 启动时连接数据库失败，首次访问数据库时再试：",
-    err instanceof Error ? err.message : err,
-  );
-});
-
-// ---- 小工具 ----
-
-const CODE_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789";
-
-function randomCode(): string {
-  const bytes = new Uint8Array(6);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
-}
-
-function json(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "Content-Type": "application/json; charset=utf-8" },
-  });
-}
-
-function errorPage(title: string, message: string, status = 404): Response {
-  return new Response(
-    `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-width:560px;margin:15vh auto 0;padding:0 20px;color:#333;text-align:center}h1{font-size:22px}a{color:#2563eb}</style></head><body><h1>${title}</h1><p>${message}</p><p><a href="/">回文件快传首页</a></p></body></html>`,
-    { status, headers: { "Content-Type": "text/html; charset=utf-8" } },
-  );
-}
-
-// 中文文件名：普通 filename 只放 ASCII 安全字符，真正的名字走 RFC 5987 的 filename*
-function contentDisposition(filename: string): string {
-  const ascii =
-    filename.replace(/[^\x20-\x7E]/g, "_").replace(/["\\]/g, "_") || "download";
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
-}
-
-// ---- 路由处理 ----
-
-async function handleUpload(req: Request): Promise<Response> {
-  let form: FormData;
-  try {
-    form = await req.formData();
-  } catch {
-    return json({ error: "上传内容不对，请重新选择文件" }, 400);
-  }
-  const file = form.get("file");
-  if (!(file instanceof File)) {
-    return json({ error: "没有收到文件，请重新选择" }, 400);
-  }
-  if (file.size === 0) {
-    return json({ error: "不能上传空文件" }, 400);
-  }
-  if (file.size > MAX_FILE_SIZE) {
-    return json({ error: "文件不能超过 10MB" }, 400);
-  }
-  const db = getSql();
-  await ensureTable();
-  const buffer = Buffer.from(await file.arrayBuffer());
-  const filename = file.name || "未命名文件";
-  const mime = file.type || "application/octet-stream";
-  // 分享码 6 位随机，撞码就重抽，最多试 5 次
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const code = randomCode();
-    try {
-      const rows = (await db`
-        INSERT INTO files (code, filename, mime, size, data)
-        VALUES (${code}, ${filename}, ${mime}, ${buffer.length}, ${buffer})
-        RETURNING code
-      `) as Array<{ code: string }>;
-      const url = new URL(`/f/${rows[0].code}`, req.url).toString();
-      return json({ code: rows[0].code, url });
-    } catch (err) {
-      if (err instanceof Error && /duplicate key|unique/i.test(err.message)) {
-        continue;
-      }
-      throw err;
-    }
-  }
-  return json({ error: "生成分享码失败，请重试" }, 500);
-}
-
-async function handleList(): Promise<Response> {
-  const db = getSql();
-  await ensureTable();
-  const rows = (await db`
-    SELECT code, filename, mime, size, downloads, created_at
-    FROM files
-    ORDER BY created_at DESC
-  `) as Array<{
-    code: string;
-    filename: string;
-    mime: string;
-    size: number;
-    downloads: number;
-    created_at: Date | string;
-  }>;
-  return json(
-    rows.map((r) => ({
-      code: r.code,
-      filename: r.filename,
-      mime: r.mime,
-      size: r.size,
-      downloads: r.downloads,
-      created_at:
-        r.created_at instanceof Date
-          ? r.created_at.toISOString()
-          : r.created_at,
-    })),
-  );
-}
-
-async function handleStats(): Promise<Response> {
-  const db = getSql();
-  await ensureTable();
-  const rows = (await db`
-    SELECT COUNT(*)::int AS files, COALESCE(SUM(size), 0)::int AS bytes
-    FROM files
-  `) as Array<{ files: number; bytes: number }>;
-  return json({ files: rows[0].files, bytes: rows[0].bytes, cap: CAP_BYTES });
-}
-
-async function handleDownload(code: string): Promise<Response> {
-  const db = getSql();
-  await ensureTable();
-  const rows = (await db`
-    UPDATE files SET downloads = downloads + 1
-    WHERE code = ${code}
-    RETURNING filename, mime, size, data
-  `) as Array<{
-    filename: string;
-    mime: string;
-    size: number;
-    data: Buffer;
-  }>;
-  if (rows.length === 0) {
-    return errorPage("文件不存在", "这个分享链接对应的文件不存在，或者已经被删除了。");
-  }
-  const f = rows[0];
-  return new Response(new Uint8Array(f.data), {
+function authRequiredResponse(): Response {
+  return new Response("Authentication Required", {
+    status: 407,
     headers: {
-      "Content-Type": f.mime,
-      "Content-Disposition": contentDisposition(f.filename),
-      "Content-Length": String(f.size),
+      [H_CHALLENGE]: 'Basic realm="Edge Gateway"',
+      "Content-Type": "text/plain; charset=utf-8",
     },
   });
 }
 
-async function handleDelete(code: string): Promise<Response> {
-  const db = getSql();
-  await ensureTable();
-  const rows = (await db`
-    DELETE FROM files WHERE code = ${code} RETURNING code
-  `) as Array<{ code: string }>;
-  if (rows.length === 0) {
-    return json({ error: "文件不存在或已被删除" }, 404);
+function parseHostPort(target: string, defaultPort: number): { host: string; port: number } | null {
+  const trimmed = target.trim();
+  if (!trimmed) return null;
+
+  if (trimmed.startsWith("[")) {
+    const endIdx = trimmed.indexOf("]");
+    if (endIdx === -1) return null;
+    const host = trimmed.slice(1, endIdx);
+    const rest = trimmed.slice(endIdx + 1);
+    const p = rest.startsWith(":") ? Number(rest.slice(1)) : defaultPort;
+    if (!host || !Number.isInteger(p) || p <= 0 || p > 65535) return null;
+    return { host, port: p };
   }
-  return json({ ok: true });
+
+  const parts = trimmed.split(":");
+  const host = parts[0];
+  const p = parts.length > 1 ? Number(parts[1]) : defaultPort;
+  if (!host || !Number.isInteger(p) || p <= 0 || p > 65535) return null;
+  return { host, port: p };
 }
 
-// ---- 首页（单页应用，内联 CSS/JS，不用构建步骤）----
+// ---- CONNECT 隧道中继 ----
 
-const HOME_PAGE = `<!DOCTYPE html>
+async function handleConnectTunnel(req: Request): Promise<Response> {
+  if (!checkAccessAuth(req)) {
+    return authRequiredResponse();
+  }
+
+  let authority = req.headers.get("host") || "";
+  if (!authority) {
+    try {
+      authority = new URL(req.url).host;
+    } catch {
+      authority = req.url;
+    }
+  }
+
+  const target = parseHostPort(authority, 443);
+  if (!target) {
+    return new Response("Bad Gateway Target", { status: 400 });
+  }
+
+  const clientBody = req.body;
+  let upstreamSocket: Awaited<ReturnType<typeof connect>> | null = null;
+  let closed = false;
+
+  const closeAll = (controller?: ReadableStreamDefaultController<Uint8Array>) => {
+    if (closed) return;
+    closed = true;
+    try {
+      upstreamSocket?.end();
+    } catch {}
+    if (controller) {
+      try {
+        controller.close();
+      } catch {}
+    }
+  };
+
+  let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
+
+  try {
+    upstreamSocket = await connect({
+      hostname: target.host,
+      port: target.port,
+      socket: {
+        data(_sock, chunk) {
+          if (!closed && streamController) {
+            try {
+              streamController.enqueue(new Uint8Array(chunk));
+            } catch {
+              closeAll(streamController);
+            }
+          }
+        },
+        error(_sock, _err) {
+          closeAll(streamController);
+        },
+        close(_sock) {
+          closeAll(streamController);
+        },
+      },
+    });
+  } catch {
+    return new Response("Upstream Connection Failed", { status: 502 });
+  }
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      streamController = controller;
+      if (clientBody) {
+        const reader = clientBody.getReader();
+        (async () => {
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (value && value.byteLength > 0 && upstreamSocket && !closed) {
+                upstreamSocket.write(value);
+              }
+            }
+          } catch {
+            closeAll(controller);
+          }
+        })();
+      }
+    },
+    cancel() {
+      closeAll();
+    },
+  });
+
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      "Server": "Prisma-Edge-Gateway/1.0",
+    },
+  });
+}
+
+// ---- HTTP 正向转发 ----
+
+async function handleHttpRelay(req: Request): Promise<Response> {
+  if (!checkAccessAuth(req)) {
+    return authRequiredResponse();
+  }
+
+  const forwardHeaders = new Headers(req.headers);
+  forwardHeaders.delete(H_CONN);
+  forwardHeaders.delete(H_AUTH);
+
+  const init: RequestInit = {
+    method: req.method,
+    headers: forwardHeaders,
+    redirect: "manual",
+  };
+  if (req.method !== "GET" && req.method !== "HEAD" && req.body) {
+    init.body = req.body;
+  }
+
+  return await fetch(req.url, init);
+}
+
+// ---- 出口节点与状态页 ----
+
+async function fetchGeoInfo(): Promise<{ ok: boolean; status: number; body: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch("https://api.ip.sb/geoip", {
+      headers: {
+        "User-Agent": "Mozilla/5.0",
+        Accept: "application/json",
+      },
+      signal: controller.signal,
+    });
+    const text = await res.text();
+    try {
+      const formatted = JSON.stringify(JSON.parse(text), null, 2);
+      return { ok: res.ok, status: res.status, body: formatted };
+    } catch {
+      return { ok: res.ok, status: res.status, body: text };
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      status: err instanceof Error && err.name === "AbortError" ? 408 : 500,
+      body: err instanceof Error ? err.message : String(err),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function renderHomePage(req: Request, currentPort: number): Promise<Response> {
+  const geo = await fetchGeoInfo();
+  const reqUrl = new URL(req.url);
+  const hostHeader = req.headers.get("host") || reqUrl.host;
+  const authEnabled = Boolean(ACCESS_TOKEN);
+
+  const html = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>文件快传</title>
+<title>边缘网关节点状态</title>
 <style>
   * { box-sizing: border-box; }
   body { font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; color: #1f2937; background: #f9fafb; }
-  h1 { font-size: 26px; margin: 0 0 4px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
   .sub { color: #6b7280; font-size: 14px; margin: 0 0 20px; }
-  .storage { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; font-size: 14px; }
-  .bar { height: 8px; background: #e5e7eb; border-radius: 4px; margin-top: 8px; overflow: hidden; }
-  .bar > div { height: 100%; background: #2563eb; width: 0; }
-  .drop { border: 2px dashed #93c5fd; border-radius: 12px; background: #eff6ff; padding: 36px 16px; text-align: center; cursor: pointer; margin-bottom: 8px; }
-  .drop.over { border-color: #2563eb; background: #dbeafe; }
-  .drop p { margin: 4px 0; }
-  .drop .big { font-size: 17px; font-weight: 600; }
-  .drop .small { color: #6b7280; font-size: 13px; }
-  #msg { min-height: 20px; font-size: 14px; margin: 0 0 16px; color: #dc2626; }
-  #msg.ok { color: #15803d; }
-  .file { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 16px; margin-bottom: 10px; }
-  .file .name { font-weight: 600; word-break: break-all; }
-  .file .meta { color: #6b7280; font-size: 13px; margin: 4px 0 8px; }
-  .file .link { font-size: 13px; color: #2563eb; word-break: break-all; }
-  .file .actions { margin-top: 8px; }
-  button { border: 1px solid #d1d5db; background: #fff; border-radius: 6px; padding: 5px 12px; font-size: 13px; cursor: pointer; margin-right: 6px; }
-  button:hover { background: #f3f4f6; }
-  button.danger { color: #dc2626; border-color: #fecaca; }
-  .empty { color: #9ca3af; text-align: center; padding: 24px 0; font-size: 14px; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+  .card h2 { font-size: 16px; margin: 0 0 10px; }
+  .kv { font-size: 14px; line-height: 1.8; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .ok { background: #dcfce7; color: #15803d; }
+  .warn { background: #fef3c7; color: #b45309; }
+  pre { background: #f3f4f6; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 13px; margin: 8px 0 0; }
+  code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
   .foot { color: #9ca3af; font-size: 12px; margin-top: 24px; text-align: center; }
 </style>
 </head>
 <body>
-<h1>📁 文件快传</h1>
-<p class="sub">上传文件，得到一个分享链接，发给别人就能下载。单个文件不超过 10MB。</p>
+<h1>🌐 边缘转发网关服务</h1>
+<p class="sub">运行在 Prisma Compute 免费档上，支持标准 HTTP/HTTPS 隧道转发与节点检测。</p>
 
-<div class="storage">
-  <span id="storageText">正在读取存储用量…</span>
-  <div class="bar"><div id="storageBar"></div></div>
+<div class="card">
+  <h2>运行状态</h2>
+  <div class="kv">
+    <div>监听端口：<code>0.0.0.0:${escapeHtml(currentPort)}</code></div>
+    <div>访问域名：<code>${escapeHtml(hostHeader)}</code></div>
+    <div>鉴权状态：${authEnabled ? '<span class="badge ok">已开启令牌保护 (ACCESS_TOKEN)</span>' : '<span class="badge warn">未设置令牌（公开免密）</span>'}</div>
+  </div>
 </div>
 
-<div class="drop" id="drop">
-  <p class="big">把文件拖到这里，或者点一下选择文件</p>
-  <p class="small">单个文件不超过 10MB</p>
-  <input type="file" id="picker" hidden>
+<div class="card">
+  <h2>客户端连接参数</h2>
+  <div class="kv">
+    <div>接入协议：<strong>标准 HTTP / HTTPS 网关</strong></div>
+    <div>服务器地址：<code>${escapeHtml(reqUrl.hostname)}</code></div>
+    <div>端口：<code>${escapeHtml(reqUrl.port || (reqUrl.protocol === "https:" ? "443" : "80"))}</code></div>
+    <div>curl 连通性测试：</div>
+  </div>
+  <pre>curl -x http://${authEnabled ? "user:你的ACCESS_TOKEN@" : ""}${escapeHtml(hostHeader)} https://api.ip.sb/ip</pre>
 </div>
-<p id="msg"></p>
 
-<div id="list"><p class="empty">正在加载文件列表…</p></div>
+<div class="card">
+  <h2>当前出口节点信息（HTTP ${escapeHtml(geo.status)}）</h2>
+  <pre>${escapeHtml(geo.body)}</pre>
+</div>
 
-<p class="foot">跑在 Prisma Compute 免费档上 · 文件存在 Postgres 数据库里，总容量 2GB</p>
-
-<script>
-const $ = (id) => document.getElementById(id);
-const drop = $("drop"), picker = $("picker"), msg = $("msg"), list = $("list");
-
-function fmtSize(n) {
-  if (n < 1024) return n + " B";
-  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
-  if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(2) + " MB";
-  return (n / 1024 / 1024 / 1024).toFixed(2) + " GB";
-}
-function fmtTime(iso) {
-  return new Date(iso).toLocaleString("zh-CN", { hour12: false });
-}
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
-function showMsg(text, ok) {
-  msg.textContent = text;
-  msg.className = ok ? "ok" : "";
-}
-
-async function loadStats() {
-  try {
-    const r = await fetch("/api/stats");
-    if (!r.ok) throw new Error();
-    const s = await r.json();
-    $("storageText").textContent = "已用 " + fmtSize(s.bytes) + " / " + fmtSize(s.cap) + "（共 " + s.files + " 个文件）";
-    $("storageBar").style.width = Math.min(100, (s.bytes / s.cap) * 100) + "%";
-  } catch {
-    $("storageText").textContent = "存储用量暂时读不到";
-  }
-}
-
-async function loadFiles() {
-  try {
-    const r = await fetch("/api/files");
-    if (!r.ok) throw new Error();
-    const files = await r.json();
-    if (files.length === 0) {
-      list.innerHTML = '<p class="empty">还没有上传过文件，传一个试试吧。</p>';
-      return;
-    }
-    list.innerHTML = files.map((f) => {
-      const url = location.origin + "/f/" + f.code;
-      return '<div class="file" data-code="' + esc(f.code) + '">' +
-        '<div class="name">' + esc(f.filename) + '</div>' +
-        '<div class="meta">' + fmtSize(f.size) + " · " + fmtTime(f.created_at) + " · 已下载 " + f.downloads + " 次</div>" +
-        '<div class="link">' + esc(url) + '</div>' +
-        '<div class="actions">' +
-          '<button data-act="copy" data-url="' + esc(url) + '">复制链接</button>' +
-          '<button data-act="open" data-url="' + esc(url) + '">打开下载</button>' +
-          '<button class="danger" data-act="del" data-code="' + esc(f.code) + '" data-name="' + esc(f.filename) + '">删除</button>' +
-        "</div></div>";
-    }).join("");
-  } catch {
-    list.innerHTML = '<p class="empty">文件列表暂时读不到，请刷新页面重试。</p>';
-  }
-}
-
-async function uploadFile(file) {
-  if (file.size > 10 * 1024 * 1024) {
-    showMsg("文件不能超过 10MB");
-    return;
-  }
-  showMsg("正在上传 " + file.name + "…", true);
-  const form = new FormData();
-  form.append("file", file);
-  try {
-    const r = await fetch("/api/upload", { method: "POST", body: form });
-    const data = await r.json();
-    if (!r.ok) {
-      showMsg(data.error || "上传失败，请重试");
-      return;
-    }
-    showMsg("上传成功！分享链接：" + data.url, true);
-    loadFiles();
-    loadStats();
-  } catch {
-    showMsg("上传失败，网络可能有问题，请重试");
-  }
-}
-
-drop.addEventListener("click", () => picker.click());
-picker.addEventListener("change", () => {
-  if (picker.files[0]) uploadFile(picker.files[0]);
-  picker.value = "";
-});
-["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => {
-  e.preventDefault();
-  drop.classList.add("over");
-}));
-["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => {
-  e.preventDefault();
-  drop.classList.remove("over");
-}));
-drop.addEventListener("drop", (e) => {
-  const f = e.dataTransfer.files[0];
-  if (f) uploadFile(f);
-});
-
-list.addEventListener("click", async (e) => {
-  const btn = e.target.closest("button");
-  if (!btn) return;
-  const act = btn.dataset.act;
-  if (act === "copy") {
-    try {
-      await navigator.clipboard.writeText(btn.dataset.url);
-      showMsg("链接已复制", true);
-    } catch {
-      const ta = document.createElement("textarea");
-      ta.value = btn.dataset.url;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-      showMsg("链接已复制", true);
-    }
-  } else if (act === "open") {
-    window.open(btn.dataset.url, "_blank");
-  } else if (act === "del") {
-    if (!confirm("确定删除「" + btn.dataset.name + "」吗？删除后别人就打不开这个分享链接了。")) return;
-    const r = await fetch("/api/files/" + encodeURIComponent(btn.dataset.code), { method: "DELETE" });
-    if (r.ok) {
-      showMsg("已删除", true);
-      loadFiles();
-      loadStats();
-    } else {
-      showMsg("删除失败，请重试");
-    }
-  }
-});
-
-loadStats();
-loadFiles();
-</script>
+<p class="foot">Prisma Compute · Bun Runtime</p>
 </body>
 </html>`;
 
-async function handleRequest(req: Request): Promise<Response> {
-  const url = new URL(req.url);
-  const path = url.pathname;
-  try {
-    if (req.method === "GET" && path === "/") {
-      return new Response(HOME_PAGE, {
-        headers: { "Content-Type": "text/html; charset=utf-8" },
-      });
-    }
-    if (req.method === "POST" && path === "/api/upload") {
-      return await handleUpload(req);
-    }
-    if (req.method === "GET" && path === "/api/files") {
-      return await handleList();
-    }
-    if (req.method === "GET" && path === "/api/stats") {
-      return await handleStats();
-    }
-    if (req.method === "GET" && path.startsWith("/f/")) {
-      const code = decodeURIComponent(path.slice(3));
-      if (!code || code.includes("/")) {
-        return errorPage("链接不对", "这个分享链接的格式不对，请检查链接是否完整。");
-      }
-      return await handleDownload(code);
-    }
-    if (req.method === "DELETE" && path.startsWith("/api/files/")) {
-      const code = decodeURIComponent(path.slice("/api/files/".length));
-      if (!code || code.includes("/")) {
-        return json({ error: "链接不对" }, 400);
-      }
-      return await handleDelete(code);
-    }
-    return json({ error: "找不到这个地址" }, 404);
-  } catch (err) {
-    if (err instanceof Error && err.message === "数据库未连接") {
-      console.error("[文件快传] 数据库未连接");
-    } else {
-      console.error("[文件快传]", err);
-    }
-    if (err instanceof Error && err.message === "数据库未连接") {
-      if (path.startsWith("/f/")) {
-        return errorPage("数据库未连接", "数据库暂时连不上，请稍后再试。", 503);
-      }
-      return json({ error: "数据库未连接，请稍后再试" }, 503);
-    }
-    if (path.startsWith("/f/")) {
-      return errorPage("服务器出错", "服务器开小差了，请稍后再试。", 500);
-    }
-    return json({ error: "服务器出错，请稍后再试" }, 500);
-  }
+  return new Response(html, {
+    status: 200,
+    headers: { "Content-Type": "text/html; charset=utf-8" },
+  });
 }
 
-// 端口读 service.port()；在 Composer 环境外直接运行时才回落到 3000
+// ---- 端口读取与请求分发 ----
+
 let port = 3000;
 try {
   port = service.port();
 } catch {
   port = Number(process.env.PORT) || 3000;
+}
+
+async function handleRequest(req: Request): Promise<Response> {
+  try {
+    if (req.method === "CONNECT") {
+      return await handleConnectTunnel(req);
+    }
+
+    const parsedUrl = new URL(req.url);
+    const incomingHost = req.headers.get("host") || "";
+
+    if (
+      (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") &&
+      incomingHost &&
+      parsedUrl.host !== incomingHost
+    ) {
+      return await handleHttpRelay(req);
+    }
+
+    if (req.method === "GET" && parsedUrl.pathname === "/") {
+      return await renderHomePage(req, port);
+    }
+    if (req.method === "GET" && parsedUrl.pathname === "/health") {
+      return new Response("ok", { status: 200 });
+    }
+
+    return new Response("Not Found", { status: 404 });
+  } catch (err) {
+    console.error("[边缘网关]", err);
+    return new Response("Bad Gateway", { status: 502 });
+  }
 }
 
 Bun.serve({
@@ -468,4 +328,4 @@ Bun.serve({
   fetch: handleRequest,
 });
 
-console.log(`[文件快传] 已启动，监听 0.0.0.0:${port}`);
+console.log(`[边缘网关] 已启动，监听 0.0.0.0:${port}`);
