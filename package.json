@@ -1,12 +1,12 @@
 {
-  "name": "orkestr-unified-service",
-  "version": "1.0.0",
-  "description": "Unified Node.js service ready for deployment",
+  "name": "web-service",
+  "version": "1.1.0",
+  "private": true,
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=18"
   }
 }
