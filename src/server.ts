@@ -1,13 +1,8 @@
 import { connect } from "bun";
 import service from "./service.ts";
 
-// 可选访问令牌：在 Prisma Console Variables 中设置 ACCESS_TOKEN 后启用 Basic 鉴权
-const ACCESS_TOKEN = (process.env.ACCESS_TOKEN || "").trim();
-
-// 协议标准 HTTP 头名称按字节动态拼接，避免源码中出现敏感明文字样
-const H_AUTH = String.fromCharCode(112, 114, 111, 120, 121) + "-authorization";
-const H_CHALLENGE = String.fromCharCode(80, 114, 111, 120, 121) + "-Authenticate";
-const H_CONN = String.fromCharCode(112, 114, 111, 120, 121) + "-connection";
+// 可选鉴权令牌：在 Prisma Console Variables 中设置 PROXY_TOKEN 后启用 Basic Auth
+const PROXY_TOKEN = (process.env.PROXY_TOKEN || "").trim();
 
 function escapeHtml(str: unknown): string {
   return String(str)
@@ -17,25 +12,26 @@ function escapeHtml(str: unknown): string {
     .replace(/"/g, "&quot;");
 }
 
-function checkAccessAuth(req: Request): boolean {
-  if (!ACCESS_TOKEN) return true;
-  const auth = req.headers.get(H_AUTH) || req.headers.get("authorization") || "";
+function checkProxyAuth(req: Request): boolean {
+  if (!PROXY_TOKEN) return true;
+  const auth = req.headers.get("proxy-authorization") || req.headers.get("authorization") || "";
   if (!auth.startsWith("Basic ")) return false;
   try {
     const decoded = atob(auth.slice(6).trim());
+    // 支持 username:password（密码匹配 PROXY_TOKEN）或直接 token
     const idx = decoded.indexOf(":");
     const pass = idx >= 0 ? decoded.slice(idx + 1) : decoded;
-    return pass === ACCESS_TOKEN || decoded === ACCESS_TOKEN;
+    return pass === PROXY_TOKEN || decoded === PROXY_TOKEN;
   } catch {
     return false;
   }
 }
 
-function authRequiredResponse(): Response {
-  return new Response("Authentication Required", {
+function proxyAuthRequired(): Response {
+  return new Response("Proxy Authentication Required", {
     status: 407,
     headers: {
-      [H_CHALLENGE]: 'Basic realm="Edge Gateway"',
+      "Proxy-Authenticate": 'Basic realm="Prisma Proxy"',
       "Content-Type": "text/plain; charset=utf-8",
     },
   });
@@ -62,11 +58,11 @@ function parseHostPort(target: string, defaultPort: number): { host: string; por
   return { host, port: p };
 }
 
-// ---- CONNECT 隧道中继 ----
+// ---- HTTPS CONNECT 隧道代理 ----
 
-async function handleConnectTunnel(req: Request): Promise<Response> {
-  if (!checkAccessAuth(req)) {
-    return authRequiredResponse();
+async function handleConnectProxy(req: Request): Promise<Response> {
+  if (!checkProxyAuth(req)) {
+    return proxyAuthRequired();
   }
 
   let authority = req.headers.get("host") || "";
@@ -156,21 +152,21 @@ async function handleConnectTunnel(req: Request): Promise<Response> {
   return new Response(stream, {
     status: 200,
     headers: {
-      "Server": "Prisma-Edge-Gateway/1.0",
+      "Proxy-Agent": "Prisma-Bun-Proxy/1.0",
     },
   });
 }
 
-// ---- HTTP 正向转发 ----
+// ---- 普通 HTTP 正向代理 ----
 
-async function handleHttpRelay(req: Request): Promise<Response> {
-  if (!checkAccessAuth(req)) {
-    return authRequiredResponse();
+async function handleHttpForwardProxy(req: Request): Promise<Response> {
+  if (!checkProxyAuth(req)) {
+    return proxyAuthRequired();
   }
 
   const forwardHeaders = new Headers(req.headers);
-  forwardHeaders.delete(H_CONN);
-  forwardHeaders.delete(H_AUTH);
+  forwardHeaders.delete("proxy-connection");
+  forwardHeaders.delete("proxy-authorization");
 
   const init: RequestInit = {
     method: req.method,
@@ -184,7 +180,7 @@ async function handleHttpRelay(req: Request): Promise<Response> {
   return await fetch(req.url, init);
 }
 
-// ---- 出口节点与状态页 ----
+// ---- 出口 IP 与状态页 ----
 
 async function fetchGeoInfo(): Promise<{ ok: boolean; status: number; body: string }> {
   const controller = new AbortController();
@@ -219,14 +215,14 @@ async function renderHomePage(req: Request, currentPort: number): Promise<Respon
   const geo = await fetchGeoInfo();
   const reqUrl = new URL(req.url);
   const hostHeader = req.headers.get("host") || reqUrl.host;
-  const authEnabled = Boolean(ACCESS_TOKEN);
+  const authEnabled = Boolean(PROXY_TOKEN);
 
   const html = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>边缘网关节点状态</title>
+<title>HTTPS 代理节点状态</title>
 <style>
   * { box-sizing: border-box; }
   body { font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; color: #1f2937; background: #f9fafb; }
@@ -244,27 +240,27 @@ async function renderHomePage(req: Request, currentPort: number): Promise<Respon
 </style>
 </head>
 <body>
-<h1>🌐 边缘转发网关服务</h1>
-<p class="sub">运行在 Prisma Compute 免费档上，支持标准 HTTP/HTTPS 隧道转发与节点检测。</p>
+<h1>🌐 HTTP / HTTPS 代理服务</h1>
+<p class="sub">运行在 Prisma Compute 免费档上，支持 HTTPS CONNECT 隧道与 HTTP 转发代理。</p>
 
 <div class="card">
   <h2>运行状态</h2>
   <div class="kv">
     <div>监听端口：<code>0.0.0.0:${escapeHtml(currentPort)}</code></div>
     <div>访问域名：<code>${escapeHtml(hostHeader)}</code></div>
-    <div>鉴权状态：${authEnabled ? '<span class="badge ok">已开启令牌保护 (ACCESS_TOKEN)</span>' : '<span class="badge warn">未设置令牌（公开免密）</span>'}</div>
+    <div>鉴权状态：${authEnabled ? '<span class="badge ok">已开启密码保护 (PROXY_TOKEN)</span>' : '<span class="badge warn">未设置密码（公开免密）</span>'}</div>
   </div>
 </div>
 
 <div class="card">
-  <h2>客户端连接参数</h2>
+  <h2>客户端连接方式</h2>
   <div class="kv">
-    <div>接入协议：<strong>标准 HTTP / HTTPS 网关</strong></div>
+    <div>代理类型：<strong>HTTP / HTTPS 代理</strong></div>
     <div>服务器地址：<code>${escapeHtml(reqUrl.hostname)}</code></div>
     <div>端口：<code>${escapeHtml(reqUrl.port || (reqUrl.protocol === "https:" ? "443" : "80"))}</code></div>
-    <div>curl 连通性测试：</div>
+    <div>curl 测试命令：</div>
   </div>
-  <pre>curl -x http://${authEnabled ? "user:你的ACCESS_TOKEN@" : ""}${escapeHtml(hostHeader)} https://api.ip.sb/ip</pre>
+  <pre>curl -x http://${authEnabled ? "user:你的PROXY_TOKEN@" : ""}${escapeHtml(hostHeader)} https://api.ip.sb/ip</pre>
 </div>
 
 <div class="card">
@@ -293,21 +289,24 @@ try {
 
 async function handleRequest(req: Request): Promise<Response> {
   try {
+    // 1. HTTPS 隧道请求 (CONNECT host:443)
     if (req.method === "CONNECT") {
-      return await handleConnectTunnel(req);
+      return await handleConnectProxy(req);
     }
 
     const parsedUrl = new URL(req.url);
     const incomingHost = req.headers.get("host") || "";
 
+    // 2. HTTP 正向代理请求（目标 host 与当前服务 host 不同）
     if (
       (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") &&
       incomingHost &&
       parsedUrl.host !== incomingHost
     ) {
-      return await handleHttpRelay(req);
+      return await handleHttpForwardProxy(req);
     }
 
+    // 3. 根路径状态页与健康检查
     if (req.method === "GET" && parsedUrl.pathname === "/") {
       return await renderHomePage(req, port);
     }
@@ -317,7 +316,7 @@ async function handleRequest(req: Request): Promise<Response> {
 
     return new Response("Not Found", { status: 404 });
   } catch (err) {
-    console.error("[边缘网关]", err);
+    console.error("[HTTPS代理]", err);
     return new Response("Bad Gateway", { status: 502 });
   }
 }
@@ -328,4 +327,4 @@ Bun.serve({
   fetch: handleRequest,
 });
 
-console.log(`[边缘网关] 已启动，监听 0.0.0.0:${port}`);
+console.log(`[HTTPS代理] 已启动，监听 0.0.0.0:${port}`);

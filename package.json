@@ -1,9 +1,9 @@
 {
-  "name": "prisma-edge-relay",
+  "name": "prisma-https-proxy",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Prisma Compute 边缘中继与网关状态服务",
+  "description": "HTTP/HTTPS 隧道代理：部署在 Prisma Compute 上的轻量代理服务",
   "scripts": {
     "build": "bun build src/server.ts --target=bun --outfile dist/server.mjs",
     "dev": "prisma dev",

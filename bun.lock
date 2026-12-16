@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "prisma-edge-relay",
+      "name": "prisma-https-proxy",
       "dependencies": {
         "@prisma/composer": "latest",
         "@prisma/composer-prisma-cloud": "latest",
