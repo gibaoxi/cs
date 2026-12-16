@@ -1,31 +1,12 @@
 {
-  "name": "gist-cloud",
+  "name": "orkestr-unified-service",
   "version": "1.0.0",
-  "private": true,
-  "type": "module",
-  "description": "Private Gist-style small-file hosting service for Prisma Compute",
+  "description": "Unified Node.js service ready for deployment",
+  "main": "index.js",
   "scripts": {
-    "build": "mkdir -p dist && bun build src/server.ts --target=bun --outfile dist/server.mjs",
-    "dev": "prisma dev",
-    "typecheck": "tsc --noEmit"
+    "start": "node index.js"
   },
-  "dependencies": {
-    "@prisma/composer": "latest",
-    "@prisma/composer-prisma-cloud": "latest",
-    "effect": "4.1.4",
-    "pg": "^8.22.0",
-    "@prisma/orm-postgres": "8.0.0-rc.25"
-  },
-  "devDependencies": {
-    "@types/pg": "^8.20.0",
-    "bun-types": "latest",
-    "prisma": "latest",
-    "typescript": "latest"
-  },
-  "overrides": {
-    "@effect/platform-bun": "4.1.4",
-    "@effect/platform-node": "4.1.4",
-    "@effect/platform-node-shared": "4.1.4",
-    "effect": "4.1.4"
+  "engines": {
+    "node": ">=18.0.0"
   }
 }
