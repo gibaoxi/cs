@@ -10,13 +10,22 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@prisma/composer": "latest",
-    "@prisma/composer-prisma-cloud": "latest",
-    "effect": "4.1.4"
+    "@prisma/composer": "0.41.3",
+    "@prisma/composer-prisma-cloud": "0.41.3",
+    "@prisma/orm-family-sql": "8.0.0-rc.28",
+    "@prisma/orm-framework": "8.0.0-rc.28",
+    "@prisma/orm-postgres": "8.0.0-rc.28",
+    "@prisma/orm-target-postgres": "8.0.0-rc.28",
+    "@prisma/orm-toolchain": "8.0.0-rc.28",
+    "arktype": "^2.2.3",
+    "effect": "4.1.4",
+    "pg": "^8.22.0",
+    "temporal-polyfill": "^1.0.8"
   },
   "devDependencies": {
+    "@types/pg": "^8.20.0",
     "bun-types": "latest",
-    "prisma": "latest",
+    "prisma": "8.0.0-rc.41",
     "typescript": "latest"
   },
   "overrides": {
