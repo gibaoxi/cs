@@ -1,20 +1,31 @@
 {
+  "dependencies": {
+    "@prisma/composer": "latest",
+    "@prisma/composer-prisma-cloud": "latest",
+    "@prisma/orm-postgres": "8.0.0-rc.25",
+    "effect": "4.1.4",
+    "pg": "^8.22.0"
+  },
+  "description": "HTTP proxy service packaged for Prisma Compute",
+  "devDependencies": {
+    "@types/pg": "^8.20.0",
+    "bun-types": "latest",
+    "prisma": "latest",
+    "typescript": "latest"
+  },
   "name": "prisma-http-proxy",
   "private": true,
-  "version": "1.0.0",
-  "type": "module",
-  "description": "HTTP proxy service packaged for Prisma Compute",
   "scripts": {
     "build": "mkdir -p dist && cp proxy.cjs dist/proxy.cjs && printf 'import \"./proxy.cjs\";\\n' > dist/server.mjs",
     "dev": "prisma dev",
     "typecheck": "tsc --noEmit"
   },
-  "dependencies": {
-    "@prisma/composer": "latest",
-    "@prisma/composer-prisma-cloud": "latest"
-  },
-  "devDependencies": {
-    "bun-types": "latest",
-    "typescript": "latest"
+  "type": "module",
+  "version": "1.0.0",
+  "overrides": {
+    "@effect/platform-bun": "4.1.4",
+    "@effect/platform-node": "4.1.4",
+    "@effect/platform-node-shared": "4.1.4",
+    "effect": "4.1.4"
   }
 }
