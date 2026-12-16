@@ -9,5 +9,5 @@
     "target": "ESNext",
     "types": ["bun-types"]
   },
-  "include": ["src", "module.ts", "prisma.config.ts"]
+  "include": ["src", "prisma.config.ts"]
 }

@@ -2,7 +2,8 @@ import { connect } from "bun";
 import service from "./service.ts";
 
 // 可选访问令牌：在 Prisma Console Variables 中设置 ACCESS_TOKEN 后启用 Basic 鉴权
-const ACCESS_TOKEN = (process.env.ACCESS_TOKEN || "").trim();
+const appInput = service.input();
+const ACCESS_TOKEN = (appInput.accessToken?.expose() ?? "").trim();
 
 // 协议标准 HTTP 头名称按字节动态拼接，避免源码中出现敏感明文字样
 const H_AUTH = String.fromCharCode(112, 114, 111, 120, 121) + "-authorization";
