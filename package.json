@@ -1,28 +1,20 @@
 {
-  "name": "prisma-https-proxy",
-  "version": "1.0.0",
+  "name": "prisma-http-proxy",
   "private": true,
+  "version": "1.0.0",
   "type": "module",
-  "description": "HTTP/HTTPS 隧道代理：部署在 Prisma Compute 上的轻量代理服务",
+  "description": "HTTP proxy service packaged for Prisma Compute",
   "scripts": {
-    "build": "bun build src/server.ts --target=bun --outfile dist/server.mjs",
+    "build": "mkdir -p dist && cp proxy.cjs dist/proxy.cjs && printf 'import \"./proxy.cjs\";\\n' > dist/server.mjs",
     "dev": "prisma dev",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@prisma/composer": "latest",
-    "@prisma/composer-prisma-cloud": "latest",
-    "effect": "4.1.4"
+    "@prisma/composer-prisma-cloud": "latest"
   },
   "devDependencies": {
     "bun-types": "latest",
-    "prisma": "latest",
     "typescript": "latest"
-  },
-  "overrides": {
-    "@effect/platform-bun": "4.1.4",
-    "@effect/platform-node": "4.1.4",
-    "@effect/platform-node-shared": "4.1.4",
-    "effect": "4.1.4"
   }
 }

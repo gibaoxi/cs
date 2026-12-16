@@ -1,15 +1,8 @@
-# Prisma Compute HTTP / HTTPS 代理
+# Prisma HTTP Proxy（试运行移植版）
 
-基于 Prisma Compute 免费档部署的轻量 HTTP / HTTPS 隧道代理，自带出口节点 GeoIP 状态检测页。
+此项目按用户提供的 Prisma Composer 示例结构打包。原始 `index.js` 已原样保留为 `proxy.cjs`，由 `src/server.ts` 加载；没有重写或删掉原代理代码。
 
-## 目录结构
-
-- `prisma.config.ts`：Prisma Composer 部署配置（`us-east-1`）
-- `module.ts`：编排声明（纯计算服务，不依赖数据库）
-- `src/service.ts`：计算节点入口定义
-- `src/server.ts`：HTTP/HTTPS 代理与状态页实现
-
-## 部署命令
+## 部署
 
 ```bash
 bun install
@@ -17,6 +10,18 @@ bun run build
 npx prisma deploy
 ```
 
-## 可选环境变量
+也可以推送到 GitHub，由 `.github/workflows/prisma-deploy.yml` 自动部署。
 
-- `PROXY_TOKEN`：设置后开启 HTTP Basic Auth 鉴权（防止陌生人盗用流量），留空则无需密码。
+## 环境变量
+
+在 Prisma Compute 服务环境中设置：
+
+- `SERVICE_USER`：代理用户名
+- `SERVICE_PASS`：代理密码
+- `PORT`：由平台注入的监听端口（代码优先读取）
+
+原始代码的默认认证值不适合公开使用，部署前请设置自己的用户名和强密码。
+
+## 重要说明
+
+这是按现有代码和示例工程做的打包移植尝试，不代表 Prisma 的 HTTP ingress 一定会转发 HTTP `CONNECT` 隧道或允许底层 `net` socket。能否作为 NekoBox 的 HTTP CONNECT 节点，必须部署后实测；如果平台入口不支持 CONNECT/双向隧道，网页健康检查可能正常，但 HTTPS 代理仍可能失败。
